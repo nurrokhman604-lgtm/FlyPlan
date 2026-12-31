@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>FlyPlan - Perencana Jalur Terbang Fotogrametri</title>
+  <meta name="theme-color" content="#132238" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="FlyPlan" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Leaflet CSS & JS -->
@@ -134,6 +137,20 @@
       box-shadow: 0 0 10px rgba(0, 0, 0, 0.6);
       cursor: grab;
     }
+    .midpoint-marker {
+      width: 12px; height: 12px;
+      background: rgba(75, 180, 222, 0.55);
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      color: #ffffff; font-weight: 800; font-size: 9px; line-height: 1;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .midpoint-marker:hover {
+      background: var(--accent);
+      transform: scale(1.25);
+    }
     .poi-marker {
       width: 22px; height: 22px;
       background: var(--sand);
@@ -226,6 +243,10 @@
           <i data-lucide="x" class="w-3 h-3"></i>
         </button>
       </div>
+      <!-- Tombol Install PWA (muncul otomatis jika browser mendukung) -->
+      <button id="btn-install-pwa" type="button" class="hidden w-full glass-card hover:bg-sky-500/25 py-1.5 px-2.5 rounded-lg text-[10px] font-semibold text-sky-200 items-center justify-center gap-1.5 transition border border-sky-400/30">
+        <i data-lucide="download-cloud" class="w-3.5 h-3.5 text-accent"></i> Install Aplikasi FlyPlan
+      </button>
     </div>
 
     <!-- Body Sidebar (Scrollable) -->
@@ -406,6 +427,10 @@
           </div>
           <div id="dem-result" class="text-[10px] text-slate-400">Klik <strong>Cek Elevasi</strong> untuk memuat kontur area.</div>
           <div id="dem-chart" class="hidden bg-slate-900/55 rounded-lg p-2 border border-white/10"></div>
+          <label class="flex items-center gap-2 text-[10px] text-slate-200 cursor-pointer pt-0.5">
+            <input id="toggle-terrain-follow" type="checkbox" class="rounded accent-emerald-400" />
+            <span>Terrain Following otomatis saat Ekspor</span>
+          </label>
         </div>
 
         <!-- Cuaca & Angin (Open-Meteo) -->
@@ -416,23 +441,41 @@
           </div>
           <div id="weather-result" class="text-[10px] text-slate-400">Klik <strong>Cek Cuaca</strong> untuk memantau kecepatan angin.</div>
         </div>
+
+        <!-- No-Fly Zone (NFZ) / Area Hindaran Manual -->
+        <div class="space-y-1.5 pt-1 border-t border-white/10">
+          <div class="flex items-center justify-between gap-1.5">
+            <span class="text-[10px] font-medium text-slate-200 flex items-center gap-1"><i data-lucide="shield-alert" class="w-3.5 h-3.5 text-red-400"></i> No-Fly Zone (NFZ)</span>
+            <div class="flex items-center gap-1">
+              <button id="btn-add-nfz" type="button" class="px-2 py-0.5 rounded bg-red-600/80 hover:bg-red-500 text-[10px] font-semibold text-white transition">Tambah NFZ</button>
+              <button id="btn-clear-nfz" type="button" class="hidden px-1.5 py-0.5 rounded bg-white/10 hover:bg-red-500/40 text-[10px] text-red-200 transition" title="Hapus semua NFZ">×</button>
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-2 text-[10px] text-slate-300">
+            <span>Radius NFZ (m)</span>
+            <input id="param-nfz-radius" type="number" min="10" max="500" step="10" value="50" class="w-16 bg-slate-900/60 border border-white/15 rounded px-1.5 py-0.5 text-right text-white text-[10px] focus:outline-none" />
+          </div>
+          <div id="nfz-status" class="text-[10px] text-slate-400">Belum ada NFZ. Klik <strong>Tambah NFZ</strong> lalu klik peta.</div>
+        </div>
       </div>
 
       <!-- 5. Simulator Penerbangan Live -->
       <div class="glass-card rounded-xl p-2.5 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-semibold text-white flex items-center gap-1.5"><i data-lucide="plane" class="w-3.5 h-3.5 text-accent"></i> Simulator Terbang</span>
+          <div class="text-[11px] font-semibold text-white flex items-center gap-1.5">
+            <i data-lucide="play-circle" class="w-3.5 h-3.5 text-accent"></i> Simulator Terbang
+          </div>
           <span id="sim-progress" class="text-[10px] font-bold text-sand">0%</span>
         </div>
-        <div id="sim-telemetry" class="text-[10px] text-slate-300 font-mono bg-slate-900/50 rounded-lg px-2 py-1 truncate">Lat: - | Lng: - | Alt: - m</div>
         <div class="grid grid-cols-2 gap-1.5">
-          <button id="btn-sim-play" type="button" class="btn-primary py-1.5 rounded-lg text-[11px] font-semibold text-white flex items-center justify-center gap-1">
+          <button id="btn-sim-play" type="button" class="btn-primary py-1.5 rounded-lg text-[11px] font-semibold text-white flex items-center justify-center gap-1.5">
             <i data-lucide="play" class="w-3.5 h-3.5"></i> Putar
           </button>
-          <button id="btn-sim-reset" type="button" class="glass-card hover:bg-white/15 py-1.5 rounded-lg text-[11px] font-semibold text-slate-200 flex items-center justify-center gap-1 transition">
+          <button id="btn-sim-reset" type="button" class="glass-card hover:bg-white/15 py-1.5 rounded-lg text-[11px] font-semibold text-slate-200 flex items-center justify-center gap-1.5 transition">
             <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset
           </button>
         </div>
+        <div id="sim-telemetry" class="text-[9px] text-slate-300 font-mono bg-slate-900/45 rounded-lg px-2 py-1 text-center truncate">Lat: - | Lng: - | Alt: - m</div>
       </div>
 
       <!-- 6. Proyek Tersimpan -->
@@ -457,6 +500,9 @@
         <button id="btn-send-dji-rc" type="button" class="w-full btn-primary py-2 rounded-xl text-[11px] font-semibold text-white flex items-center justify-center gap-1.5">
           <i data-lucide="usb" class="w-3.5 h-3.5"></i> Kirim ke DJI RC (USB)
         </button>
+        <button id="btn-export-report" type="button" class="w-full glass-card hover:bg-white/15 py-1.5 rounded-xl text-[11px] font-semibold text-sand flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Laporan Misi (PDF / Print)
+        </button>
       </div>
     </div>
   </aside>
@@ -476,6 +522,15 @@
         <input id="search-input" type="text" placeholder="Cari desa atau -6.118, 106.150" class="bg-transparent text-xs text-white placeholder-slate-400 focus:outline-none w-full" />
         <button type="submit" class="text-[10px] font-semibold text-sand hover:text-white shrink-0">Cari</button>
       </form>
+      <button id="btn-ruler-tool" type="button" class="glass px-2.5 py-2 rounded-xl text-xs font-semibold text-white flex items-center gap-1.5 hover:bg-white/15 transition shrink-0 pointer-events-auto" title="Alat Ukur Jarak Cepat (Ruler)">
+        <i data-lucide="ruler" class="w-4 h-4 text-sand"></i>
+        <span class="hidden lg:inline">Ukur</span>
+      </button>
+      <div id="ruler-info" class="hidden glass px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-amber-200 items-center gap-2 pointer-events-auto border border-amber-400/30">
+        <span id="ruler-dist-text">0 m</span>
+        <button id="btn-ruler-undo" type="button" class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 hover:bg-amber-500/40 text-white transition" title="Undo Titik Ukur Terakhir">↩</button>
+        <button id="btn-ruler-clear" type="button" class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 hover:bg-red-500/40 text-white transition" title="Hapus Semua Titik Ukur">×</button>
+      </div>
       <!-- Floating Ringkasan Misi HUD -->
       <div class="hidden md:flex items-center gap-3 glass px-3 py-1.5 rounded-xl text-[11px] text-slate-200 pointer-events-auto">
         <div class="flex items-center gap-1">
@@ -560,8 +615,13 @@
       points: [],   // LatLng array untuk AOI / Corridor / POI
       waypoints: [], // Array of { lat, lng, alt, heading, gimbalPitch, action }
       photoPoints: [],
+      demElevations: [], // Menyimpan profil elevasi tanah (m) hasil Cek Elevasi DEM
       homePoint: null, // { lat, lng } untuk Takeoff / Landing & RTH
       settingHome: false,
+      rulerActive: false,
+      rulerPoints: [],
+      nfzActive: false,
+      nfzZones: [], // Array of { lat, lng, radius }
       rthDist: 0,
       totalDist: 0,
       areaSqM: 0,
@@ -608,6 +668,8 @@
     const footprintLayer = L.layerGroup().addTo(map);
     const homeLayer = L.layerGroup().addTo(map);
     const overlayLayer = L.layerGroup().addTo(map);
+    const nfzLayer = L.layerGroup().addTo(map);
+    const rulerLayer = L.layerGroup().addTo(map);
     const markerLayer = L.layerGroup().addTo(map);
     const simLayer = L.layerGroup().addTo(map);
 
@@ -845,6 +907,31 @@
           showToast('Titik vertex dihapus', 'info');
         });
       });
+
+      // 1b. Render Titik Midpoint (+) di tengah segmen garis untuk menyisipkan vertex baru
+      if ((state.mode === 'grid' || state.mode === 'oblique' || state.mode === 'corridor') && state.points.length >= 2) {
+        const isClosed = (state.mode === 'grid' || state.mode === 'oblique') && state.points.length >= 3;
+        const segCount = isClosed ? state.points.length : state.points.length - 1;
+        for (let i = 0; i < segCount; i++) {
+          const p1 = state.points[i];
+          const p2 = state.points[(i + 1) % state.points.length];
+          const midLat = (p1.lat + p2.lat) / 2;
+          const midLng = (p1.lng + p2.lng) / 2;
+          const midIcon = L.divIcon({
+            className: '',
+            html: '<div class="midpoint-marker" title="Klik untuk tambah titik">+</div>',
+            iconSize: [12, 12],
+            iconAnchor: [6, 6]
+          });
+          const mm = L.marker([midLat, midLng], { icon: midIcon }).addTo(markerLayer);
+          mm.on('click', (ev) => {
+            L.DomEvent.stopPropagation(ev);
+            state.points.splice(i + 1, 0, { lat: midLat, lng: midLng });
+            updateMission();
+            showToast('Titik baru ditambahkan di tengah garis', 'success');
+          });
+        }
+      }
 
       // 2. Hitung & Gambar Jalur berdasarkan 5 Tipe Misi
       if (state.mode === 'grid' || state.mode === 'oblique') {
@@ -1163,9 +1250,24 @@
     // =========================================================================
     // EKSPOR PER SESI BATERAI (MULTI-BATERAI AUTO-SPLIT)
     // =========================================================================
+    function getExportWaypoints(wps) {
+      const tfEnabled = document.getElementById('toggle-terrain-follow')?.checked;
+      if (!tfEnabled || !state.demElevations.length || wps.length === 0) return wps;
+      const baseElev = state.demElevations[0];
+      return wps.map((wp, idx) => {
+        const demIdx = Math.min(
+          state.demElevations.length - 1,
+          Math.floor((idx / Math.max(1, wps.length - 1)) * (state.demElevations.length - 1))
+        );
+        const delta = state.demElevations[demIdx] - baseElev;
+        return { ...wp, alt: Math.max(10, Number((wp.alt + delta).toFixed(1))) };
+      });
+    }
+
     window.exportSessionKMZ = async (idx) => {
-      const wps = state.batterySessions?.[idx];
-      if (!wps || !wps.length) return showToast('Sesi tidak ditemukan', 'error');
+      const rawWps = state.batterySessions?.[idx];
+      if (!rawWps || !rawWps.length) return showToast('Sesi tidak ditemukan', 'error');
+      const wps = getExportWaypoints(rawWps);
       const zip = new JSZip();
       const speed = parseFloat(document.getElementById('param-speed').value);
       const placemarks = wps.map((wp, i) => `
@@ -1187,8 +1289,9 @@
     };
 
     window.exportSessionCSV = (idx) => {
-      const wps = state.batterySessions?.[idx];
-      if (!wps || !wps.length) return showToast('Sesi tidak ditemukan', 'error');
+      const rawWps = state.batterySessions?.[idx];
+      if (!rawWps || !rawWps.length) return showToast('Sesi tidak ditemukan', 'error');
+      const wps = getExportWaypoints(rawWps);
       const header = 'latitude,longitude,altitude(m),heading(deg),curvesize(m),rotationdir,gimbalmode,gimbalpitchangle,actiontype1,actionparam1\n';
       const rows = wps.map(wp => `${wp.lat},${wp.lng},${wp.alt},${wp.heading || 0},0,0,2,${wp.gimbalPitch ?? -90},1,0`).join('\n');
       downloadBlob(new Blob([header + rows], { type: 'text/csv' }), `FlyPlan_Litchi_${state.mode}_Sesi${idx + 1}.csv`);
@@ -1197,6 +1300,25 @@
 
     // Klik peta untuk menambah titik atau menyetel Home Point
     map.on('click', (e) => {
+      if (state.rulerActive) {
+        state.rulerPoints.push({ lat: e.latlng.lat, lng: e.latlng.lng });
+        renderRuler();
+        return;
+      }
+      if (state.nfzActive) {
+        const radius = Math.max(10, parseFloat(document.getElementById('param-nfz-radius')?.value) || 50);
+        state.nfzZones.push({ lat: e.latlng.lat, lng: e.latlng.lng, radius });
+        state.nfzActive = false;
+        const btnNfz = document.getElementById('btn-add-nfz');
+        if (btnNfz) {
+          btnNfz.textContent = 'Tambah NFZ';
+          btnNfz.classList.remove('ring-2', 'ring-red-300');
+        }
+        map.getContainer().style.cursor = '';
+        renderNFZ();
+        showToast(`No-Fly Zone (${radius} m) ditambahkan`, 'success');
+        return;
+      }
       if (state.settingHome) {
         state.homePoint = { lat: e.latlng.lat, lng: e.latlng.lng };
         state.settingHome = false;
@@ -1217,6 +1339,84 @@
       updateMission();
     });
 
+    // =========================================================================
+    // ALAT UKUR JARAK CEPAT (RULER TOOL)
+    // =========================================================================
+    function renderRuler() {
+      rulerLayer.clearLayers();
+      const infoEl = document.getElementById('ruler-info');
+      const distText = document.getElementById('ruler-dist-text');
+      if (!state.rulerPoints.length) {
+        if (infoEl) infoEl.classList.add('hidden');
+        return;
+      }
+      let total = 0;
+      state.rulerPoints.forEach((p, idx) => {
+        const cm = L.circleMarker([p.lat, p.lng], {
+          radius: 5.5, color: '#ffffff', fillColor: '#f59e0b', fillOpacity: 1, weight: 2
+        }).addTo(rulerLayer);
+        cm.on('contextmenu', (ev) => {
+          L.DomEvent.stopPropagation(ev);
+          state.rulerPoints.splice(idx, 1);
+          renderRuler();
+          showToast('Titik ukur dihapus', 'info');
+        });
+        if (idx > 0) {
+          const seg = haversineDist(state.rulerPoints[idx - 1], p);
+          total += seg;
+          const midLat = (state.rulerPoints[idx - 1].lat + p.lat) / 2;
+          const midLng = (state.rulerPoints[idx - 1].lng + p.lng) / 2;
+          const segLabel = seg >= 1000 ? `${(seg / 1000).toFixed(2)} km` : `${Math.round(seg)} m`;
+          L.tooltip({ permanent: true, direction: 'center', className: 'text-[10px] font-bold' })
+            .setLatLng([midLat, midLng])
+            .setContent(segLabel)
+            .addTo(rulerLayer);
+        }
+      });
+      if (state.rulerPoints.length >= 2) {
+        L.polyline(state.rulerPoints.map(p => [p.lat, p.lng]), {
+          color: '#f59e0b', weight: 2.5, dashArray: '5,5', opacity: 0.95
+        }).addTo(rulerLayer);
+      }
+      if (infoEl) {
+        infoEl.classList.remove('hidden');
+        infoEl.classList.add('flex');
+      }
+      if (distText) {
+        distText.textContent = total >= 1000 ? `Total: ${(total / 1000).toFixed(2)} km` : `Total: ${Math.round(total)} m`;
+      }
+    }
+
+    function toggleRulerMode(forceState) {
+      state.rulerActive = typeof forceState === 'boolean' ? forceState : !state.rulerActive;
+      const btn = document.getElementById('btn-ruler-tool');
+      if (btn) {
+        btn.classList.toggle('ring-2', state.rulerActive);
+        btn.classList.toggle('ring-amber-400', state.rulerActive);
+        btn.classList.toggle('bg-amber-500/20', state.rulerActive);
+      }
+      map.getContainer().style.cursor = state.rulerActive ? 'crosshair' : '';
+      if (state.rulerActive) {
+        state.settingHome = false;
+        showToast('Mode Ukur aktif: klik peta untuk mengukur jarak', 'info');
+      }
+    }
+
+    document.getElementById('btn-ruler-tool')?.addEventListener('click', () => toggleRulerMode());
+    document.getElementById('btn-ruler-undo')?.addEventListener('click', () => {
+      if (!state.rulerPoints.length) return;
+      state.rulerPoints.pop();
+      renderRuler();
+      showToast('Titik ukur terakhir dibatalkan', 'info');
+    });
+    document.getElementById('btn-ruler-clear')?.addEventListener('click', () => {
+      state.rulerPoints = [];
+      rulerLayer.clearLayers();
+      document.getElementById('ruler-info')?.classList.add('hidden');
+      document.getElementById('ruler-info')?.classList.remove('flex');
+      toggleRulerMode(false);
+    });
+
     // Tombol Set / Hapus Home Point
     document.getElementById('btn-set-home')?.addEventListener('click', () => {
       state.settingHome = !state.settingHome;
@@ -1226,34 +1426,59 @@
         btnH.classList.toggle('ring-2', state.settingHome);
         btnH.classList.toggle('ring-emerald-300', state.settingHome);
       }
-      if (state.settingHome) showToast('Klik lokasi lepas landas (Home Point) di peta', 'info');
-    });
-    document.getElementById('btn-clear-home')?.addEventListener('click', () => {
-      state.homePoint = null;
-      state.rthDist = 0;
-      updateMission();
-      showToast('Home Point dihapus', 'info');
+      if (state.settingHome) {
+        toggleRulerMode(false);
+        state.nfzActive = false;
+        const btnNfz = document.getElementById('btn-add-nfz');
+        if (btnNfz) {
+          btnNfz.textContent = 'Tambah NFZ';
+          btnNfz.classList.remove('ring-2', 'ring-red-300');
+        }
+        map.getContainer().style.cursor = 'crosshair';
+        showToast('Klik lokasi lepas landas (Home Point) di peta', 'info');
+      } else {
+        map.getContainer().style.cursor = '';
+      }
     });
 
-    // Switch tab 5 tipe misi
-    const hints = {
-      grid: '<span class="font-semibold text-white">2D Mapping:</span> Klik peta untuk menggambar poligon AOI. Geser titik putih untuk edit.',
-      oblique: '<span class="font-semibold text-white">Oblique 3D:</span> Cross-grid 90° dengan gimbal miring. Gambar min. 3 titik poligon.',
-      corridor: '<span class="font-semibold text-white">Corridor:</span> Klik peta untuk menggambar garis tengah jalan/saluran (min. 2 titik).',
-      orbit: '<span class="font-semibold text-white">Orbit 3D:</span> Klik satu titik POI di peta untuk jalur melingkar.',
-      panorama: '<span class="font-semibold text-white">Panorama 360°:</span> Klik satu titik target pemotretan panorama.'
+    document.getElementById('btn-clear-nfz')?.addEventListener('click', () => {
+      state.nfzZones = [];
+      renderNFZ();
+      showToast('Semua zona NFZ dihapus', 'info');
+    });
+
+    // Pergantian 5 Tipe Misi (2D, 3D Oblique, Koridor, Orbit, Panorama)
+    const missionHints = {
+      grid: '<span class="font-semibold text-white">2D Mapping:</span> Klik peta untuk menggambar poligon AOI. Geser titik putih untuk edit, klik <strong>+</strong> untuk sisip, klik kanan untuk hapus.',
+      oblique: '<span class="font-semibold text-white">Oblique 3D:</span> Jalur silang 90° dengan gimbal -45°. Klik peta untuk menggambar poligon AOI.',
+      corridor: '<span class="font-semibold text-white">Koridor:</span> Klik peta untuk membuat garis tengah (centerline). Lebar koridor otomatis membentuk jalur multi-pass.',
+      orbit: '<span class="font-semibold text-white">Orbit 3D:</span> Klik satu titik POI di peta untuk membuat jalur melingkar.',
+      panorama: '<span class="font-semibold text-white">Panorama 360°:</span> Klik satu titik di peta untuk titik pemotretan panorama.'
     };
-    document.querySelectorAll('.mission-tab').forEach(tab => {
+
+    document.querySelectorAll('[data-mode]').forEach(tab => {
       tab.addEventListener('click', () => {
-        document.querySelectorAll('.mission-tab').forEach(t => t.classList.remove('active'));
-        tab.classList.add('active');
-        state.mode = tab.getAttribute('data-mode');
-        document.getElementById('panel-grid-params').classList.toggle('hidden', !(state.mode === 'grid' || state.mode === 'oblique'));
-        document.getElementById('panel-corridor-params').classList.toggle('hidden', state.mode !== 'corridor');
-        document.getElementById('panel-orbit-params').classList.toggle('hidden', state.mode !== 'orbit');
-        document.getElementById('panel-pano-params').classList.toggle('hidden', state.mode !== 'panorama');
-        document.getElementById('map-hint').innerHTML = hints[state.mode];
-        document.getElementById('map-hint-wrapper')?.classList.remove('hidden');
+        const mode = tab.getAttribute('data-mode');
+        if (!mode) return;
+        stopSim();
+        state.mode = mode;
+
+        document.querySelectorAll('[data-mode]').forEach(t => {
+          t.classList.toggle('active', t.getAttribute('data-mode') === mode);
+        });
+
+        document.getElementById('panel-grid-params')?.classList.toggle('hidden', !(mode === 'grid' || mode === 'oblique'));
+        document.getElementById('panel-corridor-params')?.classList.toggle('hidden', mode !== 'corridor');
+        document.getElementById('panel-orbit-params')?.classList.toggle('hidden', mode !== 'orbit');
+        document.getElementById('panel-pano-params')?.classList.toggle('hidden', mode !== 'panorama');
+
+        if ((mode === 'orbit' || mode === 'panorama') && state.points.length > 1) {
+          state.points = [state.points[0]];
+        }
+
+        const hintEl = document.getElementById('map-hint');
+        if (hintEl && missionHints[mode]) hintEl.innerHTML = missionHints[mode];
+
         updateMission();
       });
     });
@@ -1303,6 +1528,10 @@
       state.points = [];
       state.homePoint = null;
       state.rthDist = 0;
+      state.demElevations = [];
+      document.getElementById('dem-chart')?.classList.add('hidden');
+      const demRes = document.getElementById('dem-result');
+      if (demRes) demRes.innerHTML = 'Klik <strong>Cek Elevasi</strong> untuk memuat kontur area.';
       stopSim();
       updateMission();
       showToast('Misi dibersihkan', 'info');
@@ -1317,32 +1546,51 @@
     }
     document.getElementById('btn-undo')?.addEventListener('click', undoLastPoint);
     window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (state.rulerActive) toggleRulerMode(false);
+        if (state.settingHome) {
+          state.settingHome = false;
+          const btnH = document.getElementById('btn-set-home');
+          if (btnH) { btnH.textContent = 'Set H'; btnH.classList.remove('ring-2', 'ring-emerald-300'); }
+        }
+        if (state.nfzActive) {
+          state.nfzActive = false;
+          const btnNfz = document.getElementById('btn-add-nfz');
+          if (btnNfz) { btnNfz.textContent = 'Tambah NFZ'; btnNfz.classList.remove('ring-2', 'ring-red-300'); }
+        }
+        map.getContainer().style.cursor = '';
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
         e.preventDefault();
-        undoLastPoint();
+        if (state.rulerActive && state.rulerPoints.length) {
+          state.rulerPoints.pop();
+          renderRuler();
+          showToast('Titik ukur terakhir dibatalkan', 'info');
+        } else {
+          undoLastPoint();
+        }
       }
     });
 
-    // Pencarian Lokasi (Nominatim API atau Paste Koordinat lat, lng)
+    // Pencarian Lokasi (Koordinat lat, lng atau Nama Desa/Tempat via Nominatim)
     document.getElementById('search-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const q = document.getElementById('search-input')?.value.trim();
-      if (!q) return;
+      if (!q) return showToast('Masukkan nama lokasi atau koordinat', 'info');
 
       // Cek apakah input berupa koordinat "lat, lng"
       const coordMatch = q.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
       if (coordMatch) {
         const lat = parseFloat(coordMatch[1]);
         const lng = parseFloat(coordMatch[2]);
-        if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
-          map.setView([lat, lng], 17);
-          if (state.searchMarker) map.removeLayer(state.searchMarker);
-          state.searchMarker = L.circleMarker([lat, lng], {
-            radius: 7, color: '#EFDBCB', fillColor: '#4BB4DE', fillOpacity: 0.9, weight: 2
-          }).addTo(map).bindPopup(`<b>Koordinat</b><br>${lat.toFixed(6)}, ${lng.toFixed(6)}`).openPopup();
-          showToast('Peta diarahkan ke koordinat', 'success');
-          return;
-        }
+        map.setView([lat, lng], 16);
+        if (state.searchMarker) map.removeLayer(state.searchMarker);
+        state.searchMarker = L.circleMarker([lat, lng], {
+          radius: 7, color: '#EFDBCB', fillColor: '#4BB4DE', fillOpacity: 0.9, weight: 2
+        }).addTo(map).bindPopup(`<b>Koordinat:</b> ${lat.toFixed(6)}, ${lng.toFixed(6)}`).openPopup();
+        showToast('Berpindah ke koordinat', 'success');
+        return;
       }
 
       try {
@@ -1383,6 +1631,7 @@
         const data = await res.json();
         if (data && data.results && data.results.length) {
           const elevs = data.results.map(r => r.elevation);
+          state.demElevations = elevs;
           const minE = Math.min(...elevs);
           const maxE = Math.max(...elevs);
           const avgE = elevs.reduce((a, b) => a + b, 0) / elevs.length;
@@ -1588,6 +1837,7 @@
     function renderSavedProjects() {
       const list = document.getElementById('saved-projects-list');
       const items = JSON.parse(localStorage.getItem('flyplan_projects') || localStorage.getItem('aeroplan_projects') || '[]');
+      const escapeHtml = (s) => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
       if (!items.length) {
         list.innerHTML = '<div class="text-slate-400 text-[10px]">Belum ada proyek tersimpan.</div>';
         return;
@@ -1595,8 +1845,8 @@
       list.innerHTML = items.map((p, i) => `
         <div class="flex items-center justify-between bg-slate-900/45 rounded-lg px-2 py-1.5">
           <div class="min-w-0">
-            <div class="text-[11px] font-medium text-white truncate">${p.name}</div>
-            <div class="text-[9px] text-slate-400 uppercase">${p.mode} · ${p.points.length} titik</div>
+            <div class="text-[11px] font-medium text-white truncate">${escapeHtml(p.name)}</div>
+            <div class="text-[9px] text-slate-400 uppercase">${escapeHtml(p.mode)} · ${p.points.length} titik</div>
           </div>
           <div class="flex gap-1 shrink-0">
             <button type="button" onclick="loadProject(${i})" class="px-1.5 py-0.5 rounded bg-white/10 hover:bg-sky-500/40 text-[10px] text-sand">Muat</button>
@@ -1647,7 +1897,8 @@
     async function buildKMZBlob() {
       const zip = new JSZip();
       const speed = parseFloat(document.getElementById('param-speed').value);
-      const placemarks = state.waypoints.map((wp, i) => `
+      const wps = getExportWaypoints(state.waypoints);
+      const placemarks = wps.map((wp, i) => `
         <Placemark>
           <Point><coordinates>${wp.lng},${wp.lat}</coordinates></Point>
           <wpml:index>${i}</wpml:index>
@@ -1672,15 +1923,17 @@
 
     document.getElementById('btn-export-csv').addEventListener('click', () => {
       if (!state.waypoints.length) return showToast('Belum ada misi untuk diekspor', 'error');
+      const wps = getExportWaypoints(state.waypoints);
       const header = 'latitude,longitude,altitude(m),heading(deg),curvesize(m),rotationdir,gimbalmode,gimbalpitchangle,actiontype1,actionparam1\n';
-      const rows = state.waypoints.map(wp => `${wp.lat},${wp.lng},${wp.alt},${wp.heading || 0},0,0,2,${wp.gimbalPitch ?? -90},1,0`).join('\n');
+      const rows = wps.map(wp => `${wp.lat},${wp.lng},${wp.alt},${wp.heading || 0},0,0,2,${wp.gimbalPitch ?? -90},1,0`).join('\n');
       downloadBlob(new Blob([header + rows], { type: 'text/csv' }), `FlyPlan_Litchi_${state.mode}.csv`);
       showToast('File CSV (Litchi) berhasil diunduh', 'success');
     });
 
     document.getElementById('btn-export-kml').addEventListener('click', () => {
       if (!state.waypoints.length) return showToast('Belum ada misi untuk diekspor', 'error');
-      const coords = state.waypoints.map(wp => `${wp.lng},${wp.lat},${wp.alt}`).join(' ');
+      const wps = getExportWaypoints(state.waypoints);
+      const coords = wps.map(wp => `${wp.lng},${wp.lat},${wp.alt}`).join(' ');
       const kml = `<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>FlyPlan ${state.mode}</name>
 <Placemark><LineString><altitudeMode>relativeToGround</altitudeMode><coordinates>${coords}</coordinates></LineString></Placemark>
@@ -1691,16 +1944,85 @@
 
     document.getElementById('btn-export-geojson').addEventListener('click', () => {
       if (!state.waypoints.length) return showToast('Belum ada misi untuk diekspor', 'error');
+      const wps = getExportWaypoints(state.waypoints);
       const gj = {
         type: 'FeatureCollection',
         features: [{
           type: 'Feature',
           properties: { mode: state.mode },
-          geometry: { type: 'LineString', coordinates: state.waypoints.map(wp => [wp.lng, wp.lat, wp.alt]) }
+          geometry: { type: 'LineString', coordinates: wps.map(wp => [wp.lng, wp.lat, wp.alt]) }
         }]
       };
       downloadBlob(new Blob([JSON.stringify(gj, null, 2)], { type: 'application/json' }), `FlyPlan_${state.mode}.geojson`);
       showToast('File GeoJSON berhasil diunduh', 'success');
+    });
+
+    // Ekspor Laporan Misi (PDF / Print Briefing)
+    document.getElementById('btn-export-report')?.addEventListener('click', () => {
+      if (!state.waypoints.length) return showToast('Belum ada misi untuk dibuat laporannya', 'error');
+      const preset = dronePresets[document.getElementById('drone-preset').value] || dronePresets.mini5pro;
+      const alt = document.getElementById('param-alt').value;
+      const speed = document.getElementById('param-speed').value;
+      const front = document.getElementById('param-front').value;
+      const side = document.getElementById('param-side').value;
+      const angle = document.getElementById('param-angle').value;
+      const gsd = document.getElementById('drone-gsd-badge').textContent;
+      const area = document.getElementById('stat-area').textContent;
+      const dist = document.getElementById('stat-dist').textContent;
+      const time = document.getElementById('stat-time').textContent;
+      const photos = document.getElementById('stat-photos').textContent;
+      const bat = document.getElementById('battery-estimate').textContent.trim();
+      const demText = document.getElementById('dem-result').innerText.replace(/\n/g, ' | ');
+      const weatherText = document.getElementById('weather-result').innerText.replace(/\n/g, ' | ');
+      const homeText = state.homePoint
+        ? `${state.homePoint.lat.toFixed(6)}, ${state.homePoint.lng.toFixed(6)} (RTH: ${Math.round(state.rthDist)} m)`
+        : 'Belum disetel';
+      const now = new Date().toLocaleString('id-ID');
+      const sampleWps = state.waypoints.slice(0, 12).map((wp, i) =>
+        `<tr><td>${i + 1}</td><td>${wp.lat.toFixed(6)}</td><td>${wp.lng.toFixed(6)}</td><td>${wp.alt} m</td><td>${Math.round(wp.heading || 0)}°</td></tr>`
+      ).join('');
+      const moreNote = state.waypoints.length > 12 ? `<p style="font-size:11px;color:#64748b;margin-top:6px;">...dan ${state.waypoints.length - 12} waypoint lainnya.</p>` : '';
+
+      const html = `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>Laporan Misi FlyPlan</title>
+        <style>
+          body{font-family:Inter,Arial,sans-serif;color:#0f172a;padding:28px;max-width:820px;margin:0 auto}
+          h1{margin:0;font-size:22px;color:#1e3a8a}
+          .sub{font-size:12px;color:#64748b;margin-bottom:18px}
+          .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:16px}
+          .card{border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;background:#f8fafc}
+          .label{font-size:10px;text-transform:uppercase;color:#64748b;letter-spacing:.04em}
+          .val{font-size:14px;font-weight:700;margin-top:2px}
+          table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+          th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}
+          th{background:#e2e8f0;font-weight:600}
+          @media print{.no-print{display:none}}
+        </style></head><body>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div><h1>FlyPlan — Briefing Misi Fotogrametri</h1><div class="sub">Dicetak: ${now} · Tipe Misi: ${state.mode.toUpperCase()}</div></div>
+          <button class="no-print" onclick="window.print()" style="padding:8px 14px;background:#1e3a8a;color:#fff;border:0;border-radius:6px;cursor:pointer;font-weight:600">Cetak / Simpan PDF</button>
+        </div>
+        <div class="grid">
+          <div class="card"><div class="label">Kamera Drone</div><div class="val">${preset.name} (${gsd})</div></div>
+          <div class="card"><div class="label">Parameter Terbang</div><div class="val">AGL ${alt} m · ${speed} m/s · F/S ${front}%/${side}% · Hdg ${angle}°</div></div>
+          <div class="card"><div class="label">Luas Area / Jarak</div><div class="val">${area} · ${dist}</div></div>
+          <div class="card"><div class="label">Estimasi Waktu / Foto / WP</div><div class="val">${time} · ${photos}</div></div>
+          <div class="card"><div class="label">Kebutuhan Baterai</div><div class="val">${bat}</div></div>
+          <div class="card"><div class="label">Home Point (H)</div><div class="val" style="font-size:12px">${homeText}</div></div>
+          <div class="card"><div class="label">Elevasi Tanah (DEM)</div><div class="val" style="font-size:11px;font-weight:500">${demText}</div></div>
+          <div class="card"><div class="label">Cuaca & Angin</div><div class="val" style="font-size:11px;font-weight:500">${weatherText}</div></div>
+        </div>
+        <h3 style="font-size:14px;margin:16px 0 6px">Daftar Koordinat Waypoint</h3>
+        <table><thead><tr><th>#</th><th>Latitude</th><th>Longitude</th><th>Altitude</th><th>Heading</th></tr></thead><tbody>${sampleWps}</tbody></table>
+        ${moreNote}
+        </body></html>`;
+      const win = window.open('', '_blank');
+      if (win) {
+        win.document.write(html);
+        win.document.close();
+        showToast('Laporan misi dibuka di tab baru', 'success');
+      } else {
+        showToast('Izinkan pop-up browser untuk membuka laporan', 'error');
+      }
     });
 
     // Import KML / GeoJSON
@@ -1835,6 +2157,50 @@
         if (err.name !== 'AbortError') showToast('Gagal membuka folder DJI RC', 'error');
       }
     });
+
+    // =========================================================================
+    // 10. PWA (PROGRESSIVE WEB APP) MANIFEST & INSTALL PROMPT
+    // =========================================================================
+    (function setupPWA() {
+      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#132238"/><circle cx="64" cy="64" r="36" fill="none" stroke="#4BB4DE" stroke-width="6"/><polygon points="64,34 82,86 64,74 46,86" fill="#EFDBCB"/></svg>`;
+      const iconUrl = `data:image/svg+xml,${encodeURIComponent(iconSvg)}`;
+      const manifest = {
+        name: 'FlyPlan - Perencana Jalur Terbang Fotogrametri',
+        short_name: 'FlyPlan',
+        start_url: location.href,
+        display: 'standalone',
+        background_color: '#132238',
+        theme_color: '#132238',
+        icons: [{ src: iconUrl, sizes: '128x128', type: 'image/svg+xml', purpose: 'any maskable' }]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = URL.createObjectURL(manifestBlob);
+      document.head.appendChild(link);
+
+      let deferredPrompt = null;
+      const installBtn = document.getElementById('btn-install-pwa');
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        if (installBtn) {
+          installBtn.classList.remove('hidden');
+          installBtn.classList.add('flex');
+        }
+      });
+      installBtn?.addEventListener('click', async () => {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') {
+          showToast('FlyPlan sedang dipasang ke perangkat Anda', 'success');
+        }
+        deferredPrompt = null;
+        installBtn.classList.add('hidden');
+        installBtn.classList.remove('flex');
+      });
+    })();
   </script>
 </body>
 </html>
