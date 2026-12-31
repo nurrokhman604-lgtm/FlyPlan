@@ -1,4 +1,4 @@
-# Ringkasan Pembaruan: AeroPlan ID
+# Ringkasan Pembaruan: FlyPlan
 
 Berikut adalah rangkuman seluruh fitur baru, penyempurnaan antarmuka, dan perbaikan *bug* yang telah diterapkan pada **AeroPlan ID**:
 
