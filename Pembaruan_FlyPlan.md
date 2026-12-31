@@ -1,9 +1,9 @@
 # Ringkasan Pembaruan: FlyPlan
 
-Berikut adalah rangkuman seluruh fitur baru, penyempurnaan antarmuka, dan perbaikan *bug* yang telah diterapkan pada **AeroPlan ID**:
+Berikut adalah rangkuman seluruh fitur baru, penyempurnaan antarmuka, dan perbaikan *bug* yang telah diterapkan pada **FlyPlan**:
 
 ## 1. Perbaikan & Peningkatan Antarmuka (UI/UX)
-* **Header Sidebar Lebih Rapi:** Judul **AeroPlan ID** tersusun dalam satu baris dengan tombol aksi **Import**, **Contoh**, **Undo**, **Reset**, serta **Overlay Referensi** yang simetris.
+* **Header Sidebar Lebih Rapi:** Judul **FlyPlan** tersusun dalam satu baris dengan tombol aksi **Import**, **Contoh**, **Undo**, **Reset**, serta **Overlay Referensi** yang simetris.
 * **4 Pilihan Tema *Liquid Glass*:** **Ocean**, **Aurora**, **Sunset**, dan **Midnight** dengan efek *backdrop blur*, kilau tepi halus, serta penyimpanan otomatis di `localStorage`.
 * **HUD Ringkasan Misi *Floating*:** Menampilkan **Luas Area**, **Jarak Terbang**, **Estimasi Waktu**, **Jumlah Foto**, dan **Kebutuhan Baterai** secara *real-time* di bagian atas peta.
 * **Kotak Petunjuk (*Map Hint*) Ringkas:** Diperkecil menjadi satu baris di pojok kiri bawah dan dilengkapi tombol tutup (**×**).
