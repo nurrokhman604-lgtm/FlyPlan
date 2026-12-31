@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="ocean">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AeroPlan ID - Perencana Jalur Terbang Fotogrametri</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- JSZip untuk Export KMZ (WPML DJI Fly) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root, [data-theme="ocean"] {
+      --bg-base: #132238;
+      --bg-sidebar: rgba(24, 41, 66, 0.78);
+      --bg-card: rgba(34, 58, 92, 0.55);
+      --primary: #345DA7;
+      --secondary: #3B8AC4;
+      --accent: #4BB4DE;
+      --sand: #EFDBCB;
+      --border-glass: rgba(173, 216, 230, 0.22);
+      --glow: rgba(75, 180, 222, 0.28);
+    }
+    [data-theme="aurora"] {
+      --bg-base: #0a1f1c;
+      --bg-sidebar: rgba(12, 36, 33, 0.78);
+      --bg-card: rgba(19, 56, 51, 0.55);
+      --primary: #0f766e;
+      --secondary: #14b8a6;
+      --accent: #38bdf8;
+      --sand: #d1fae5;
+      --border-glass: rgba(94, 234, 212, 0.22);
+      --glow: rgba(20, 184, 166, 0.28);
+    }
+    [data-theme="sunset"] {
+      --bg-base: #22132e;
+      --bg-sidebar: rgba(42, 23, 56, 0.78);
+      --bg-card: rgba(63, 35, 84, 0.55);
+      --primary: #7e22ce;
+      --secondary: #ec4899;
+      --accent: #fb923c;
+      --sand: #ffedd5;
+      --border-glass: rgba(251, 146, 60, 0.24);
+      --glow: rgba(236, 72, 153, 0.28);
+    }
+    [data-theme="midnight"] {
+      --bg-base: #0f1115;
+      --bg-sidebar: rgba(20, 23, 28, 0.82);
+      --bg-card: rgba(34, 38, 46, 0.62);
+      --primary: #334155;
+      --secondary: #64748b;
+      --accent: #e2e8f0;
+      --sand: #f8fafc;
+      --border-glass: rgba(226, 232, 240, 0.18);
+      --glow: rgba(148, 163, 184, 0.22);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background:
+        radial-gradient(circle at 15% 20%, var(--glow), transparent 45%),
+        radial-gradient(circle at 85% 80%, rgba(52, 93, 167, 0.22), transparent 45%),
+        var(--bg-base);
+      color: #f1f5f9;
+      margin: 0;
+      overflow: hidden;
+      transition: background 0.45s ease;
+    }
+
+    /* Liquid Glass Surfaces */
+    .glass {
+      background: var(--bg-sidebar);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border: 1px solid var(--border-glass);
+      box-shadow:
+        0 10px 30px rgba(0, 0, 0, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      transition: background 0.35s ease, border-color 0.35s ease;
+    }
+    .glass-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(14px) saturate(140%);
+      -webkit-backdrop-filter: blur(14px) saturate(140%);
+      border: 1px solid var(--border-glass);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 4px 14px var(--glow);
+    }
+    .btn-primary:hover { filter: brightness(1.1); }
+    .text-accent { color: var(--accent); }
+    .text-sand { color: var(--sand); }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+    /* Leaflet Overrides */
+    .leaflet-container { background: #0f172a; font-family: 'Inter', sans-serif; }
+    .leaflet-control-layers {
+      background: var(--bg-sidebar) !important;
+      backdrop-filter: blur(14px) !important;
+      color: #f1f5f9 !important;
+      border: 1px solid var(--border-glass) !important;
+      border-radius: 12px !important;
+    }
+    .leaflet-control-zoom a {
+      background: var(--bg-sidebar) !important;
+      color: #f1f5f9 !important;
+      border-color: var(--border-glass) !important;
+      backdrop-filter: blur(14px) !important;
+    }
+    .leaflet-control-zoom a:hover { background: var(--primary) !important; }
+    .vertex-marker {
+      width: 14px; height: 14px;
+      background: #ffffff;
+      border: 3px solid var(--accent);
+      border-radius: 50%;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.6);
+      cursor: grab;
+    }
+    .poi-marker {
+      width: 22px; height: 22px;
+      background: var(--sand);
+      border: 3px solid var(--primary);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      color: #0f172a; font-weight: 700; font-size: 9px;
+      box-shadow: 0 0 14px var(--glow);
+    }
+    .drone-sim-icon {
+      filter: drop-shadow(0 4px 8px rgba(0,0,0,0.65));
+      transition: transform 0.1s linear;
+    }
+    .mission-tab.active {
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.25);
+      box-shadow: 0 4px 12px var(--glow);
+    }
+    input[type="range"] { accent-color: var(--accent); }
+    @media (max-width: 768px) {
+      #sidebar { position: fixed; inset: 0 auto 0 0; z-index: 50; width: 310px; max-width: 90vw; }
+    }
+  </style>
+</head>
+<body class="h-screen w-screen flex overflow-hidden">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[999] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Hidden File Input untuk Import KML / GeoJSON -->
+  <input id="import-file-input" type="file" accept=".kml,.geojson,.json" class="hidden" />
+
+  <!-- SIDEBAR KONTROL -->
+  <aside id="sidebar" class="glass w-80 sm:w-[330px] h-full flex flex-col shrink-0 z-30">
+    <!-- Header Sidebar -->
+    <div class="p-3.5 border-b border-white/10 space-y-2.5 shrink-0">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl btn-primary flex items-center justify-center shrink-0">
+            <i data-lucide="radar" class="w-5 h-5 text-sand"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm font-bold text-white leading-tight whitespace-nowrap">AeroPlan ID</h1>
+            <p class="text-[10px] text-slate-300 truncate">Perencana Misi Fotogrametri</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- 4 Pilihan Tema Liquid Glass -->
+          <div class="flex items-center gap-1 bg-slate-900/40 px-1.5 py-1 rounded-full border border-white/10" title="Pilih Tema Liquid">
+            <button type="button" data-set-theme="ocean" class="w-3 h-3 rounded-full bg-[#4BB4DE] ring-1 ring-white/40 hover:scale-110 transition" title="Ocean"></button>
+            <button type="button" data-set-theme="aurora" class="w-3 h-3 rounded-full bg-[#14b8a6] ring-1 ring-white/40 hover:scale-110 transition" title="Aurora"></button>
+            <button type="button" data-set-theme="sunset" class="w-3 h-3 rounded-full bg-[#fb923c] ring-1 ring-white/40 hover:scale-110 transition" title="Sunset"></button>
+            <button type="button" data-set-theme="midnight" class="w-3 h-3 rounded-full bg-[#94a3b8] ring-1 ring-white/40 hover:scale-110 transition" title="Midnight"></button>
+          </div>
+          <button id="btn-reset" type="button" class="p-1.5 rounded-lg glass-card hover:bg-red-500/25 text-slate-300 hover:text-red-200 transition" title="Reset Misi">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5">
+        <button id="btn-import" type="button" class="btn-primary py-1.5 px-2.5 rounded-lg text-[11px] font-semibold text-white flex items-center justify-center gap-1.5">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i> Import
+        </button>
+        <button id="btn-sample" type="button" class="glass-card hover:bg-white/15 py-1.5 px-2.5 rounded-lg text-[11px] font-semibold text-sand flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Contoh
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrollable Content -->
+    <div class="flex-1 overflow-y-auto p-3.5 space-y-3.5">
+
+      <!-- 5 TIPE MISI -->
+      <div>
+        <label class="text-[10px] font-semibold uppercase tracking-wider text-slate-300 mb-1.5 block">Tipe Misi</label>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button type="button" data-mode="grid" class="mission-tab active py-1.5 px-2 rounded-lg glass-card text-[10px] font-semibold transition flex items-center justify-center gap-1">
+            <i data-lucide="grid" class="w-3 h-3"></i> 2D Grid
+          </button>
+          <button type="button" data-mode="oblique" class="mission-tab py-1.5 px-2 rounded-lg glass-card text-[10px] font-semibold transition flex items-center justify-center gap-1">
+            <i data-lucide="box" class="w-3 h-3"></i> Oblique
+          </button>
+          <button type="button" data-mode="corridor" class="mission-tab py-1.5 px-2 rounded-lg glass-card text-[10px] font-semibold transition flex items-center justify-center gap-1">
+            <i data-lucide="route" class="w-3 h-3"></i> Corridor
+          </button>
+          <button type="button" data-mode="orbit" class="mission-tab py-1.5 px-2 rounded-lg glass-card text-[10px] font-semibold transition flex items-center justify-center gap-1">
+            <i data-lucide="orbit" class="w-3 h-3"></i> Orbit 3D
+          </button>
+          <button type="button" data-mode="panorama" class="mission-tab py-1.5 px-2 rounded-lg glass-card text-[10px] font-semibold transition flex items-center justify-center gap-1 col-span-2">
+            <i data-lucide="aperture" class="w-3 h-3"></i> Panorama 360°
+          </button>
+        </div>
+      </div>
+
+      <!-- PRESET DRONE -->
+      <div class="glass-card rounded-xl p-2.5 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+            <i data-lucide="plane" class="w-3.5 h-3.5 text-accent"></i> Preset Drone
+          </span>
+          <span id="drone-gsd-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-sand">GSD: - cm/px</span>
+        </div>
+        <select id="drone-preset" class="w-full bg-slate-900/60 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-400">
+          <option value="mini5pro">DJI Mini 5 Pro (1" / 24mm eq.)</option>
+          <option value="mavicmini">DJI Mavic Mini (1/2.3" / 24mm eq.)</option>
+          <option value="mini4pro">DJI Mini 4 Pro (1/1.3" / 24mm eq.)</option>
+          <option value="air3">DJI Air 3 (1/1.3" / 24mm eq.)</option>
+          <option value="mavic3e">DJI Mavic 3E (4/3" / 24mm eq.)</option>
+        </select>
+      </div>
+
+      <!-- PARAMETER UTAMA -->
+      <div class="glass-card rounded-xl p-3 space-y-2.5">
+        <h3 class="text-[11px] font-semibold text-white flex items-center gap-1.5">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-accent"></i> Parameter Penerbangan
+        </h3>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <div class="flex justify-between text-[10px] text-slate-300 mb-1">
+              <span>Ketinggian (AGL)</span>
+              <span class="font-semibold text-white"><span id="val-alt">60</span> m</span>
+            </div>
+            <input id="param-alt" type="range" min="15" max="150" value="60" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[10px] text-slate-300 mb-1">
+              <span>Kecepatan</span>
+              <span class="font-semibold text-white"><span id="val-speed">5</span> m/s</span>
+            </div>
+            <input id="param-speed" type="range" min="1" max="15" value="5" class="w-full" />
+          </div>
+        </div>
+
+        <!-- Parameter khusus Grid / Oblique -->
+        <div id="panel-grid-params" class="space-y-2.5 pt-1 border-t border-white/10">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <div class="flex justify-between text-[10px] text-slate-300 mb-1">
+                <span>Front Overlap</span>
+                <span class="font-semibold text-white"><span id="val-front">75</span>%</span>
+              </div>
+              <input id="param-front" type="range" min="50" max="90" value="75" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[10px] text-slate-300 mb-1">
+                <span>Side Overlap</span>
+                <span class="font-semibold text-white"><span id="val-side">70</span>%</span>
+              </div>
+              <input id="param-side" type="range" min="50" max="90" value="70" class="w-full" />
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-[10px] text-slate-300 mb-1">
+              <span>Sudut Jalur (Heading)</span>
+              <span class="font-semibold text-white"><span id="val-angle">0</span>°</span>
+            </div>
+            <input id="param-angle" type="range" min="0" max="180" value="0" class="w-full" />
+          </div>
+          <label class="flex items-center gap-2 text-[11px] text-slate-200 cursor-pointer pt-0.5">
+            <input id="toggle-footprint" type="checkbox" class="rounded border-white/30 bg-slate-900/60" />
+            Tampilkan Footprint Kamera
+          </label>
+          <!-- Settingan Timer / Interval Foto -->
+          <div class="pt-2 border-t border-white/10 space-y-1.5">
+            <div class="flex items-center justify-between text-[10px]">
+              <span class="text-slate-300 flex items-center gap-1">
+                <i data-lucide="timer" class="w-3.5 h-3.5 text-accent"></i> Interval Foto (Timer)
+              </span>
+              <span id="val-shutter-interval" class="font-bold text-sand">Auto (- dtk)</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <select id="param-shutter-mode" class="bg-slate-900/60 border border-white/15 rounded-lg px-2 py-1 text-[10px] text-white focus:outline-none focus:border-sky-400">
+                <option value="auto">Otomatis (Overlap)</option>
+                <option value="manual">Manual (Detik)</option>
+              </select>
+              <input id="param-shutter-sec" type="number" min="1" max="30" step="0.5" value="2" disabled class="w-16 bg-slate-900/60 border border-white/15 rounded-lg px-2 py-1 text-[10px] text-center text-white disabled:opacity-40 focus:outline-none focus:border-sky-400" />
+              <span class="text-[10px] text-slate-400">dtk</span>
+            </div>
+            <div id="shutter-hint" class="text-[9px] text-slate-400 leading-tight">
+              Interval otomatis menyesuaikan kecepatan & front overlap.
+            </div>
+          </div>
+        </div>
+
+        <!-- Parameter khusus Panorama -->
+        <div id="panel-pano-params" class="hidden space-y-2 pt-1 border-t border-white/10">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <div class="flex justify-between text-[10px] text-slate-300 mb-1">
+                <span>Foto / Putaran</span>
+                <span class="font-semibold text-white"><span id="val-pano-shots">8</span></span>
+              </div>
+              <input id="param-pano-shots" type="range" min="6" max="16" value="8" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[10px] text-slate-300 mb-1">
+                <span>Layer Gimbal</span>
+                <span class="font-semibold text-white"><span id="val-pano-layers">3</span></span>
+              </div>
+              <input id="param-pano-layers" type="range" min="1" max="4" value="3" class="w-full" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RINGKASAN MISI & BATERAI & DEM -->
+      <div class="glass-card rounded-xl p-3 space-y-2.5">
+        <h3 class="text-[11px] font-semibold text-white flex items-center gap-1.5">
+          <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 text-accent"></i> Ringkasan Misi
+        </h3>
+        <div class="grid grid-cols-2 gap-2 text-center">
+          <div class="bg-slate-900/45 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400">Luas Area</div>
+            <div id="stat-area" class="text-xs font-bold text-white">0.00 ha</div>
+          </div>
+          <div class="bg-slate-900/45 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400">Jarak Terbang</div>
+            <div id="stat-dist" class="text-xs font-bold text-white">0 m</div>
+          </div>
+          <div class="bg-slate-900/45 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400">Estimasi Waktu</div>
+            <div id="stat-time" class="text-xs font-bold text-sand">00:00</div>
+          </div>
+          <div class="bg-slate-900/45 rounded-lg p-2">
+            <div class="text-[10px] text-slate-400">Total Foto / WP</div>
+            <div id="stat-photos" class="text-xs font-bold text-accent">0 / 0</div>
+          </div>
+        </div>
+
+        <!-- Estimasi Baterai -->
+        <div class="pt-2 border-t border-white/10 space-y-1.5">
+          <div class="flex items-center justify-between text-[10px]">
+            <span class="text-slate-300 flex items-center gap-1"><i data-lucide="battery-charging" class="w-3.5 h-3.5 text-accent"></i> Durasi / Baterai (mnt)</span>
+            <input id="param-battery-min" type="number" min="5" max="60" value="20" class="w-12 bg-slate-900/60 border border-white/15 rounded px-1.5 py-0.5 text-center text-white text-[10px]" />
+          </div>
+          <div id="battery-estimate" class="text-[10px] text-slate-200 bg-slate-900/40 rounded-lg px-2 py-1.5">
+            Kebutuhan: <strong>0 baterai</strong>
+          </div>
+        </div>
+
+        <!-- Terrain Following (DEM Open-Elevation) -->
+        <div class="pt-2 border-t border-white/10 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] text-slate-300 flex items-center gap-1"><i data-lucide="mountain" class="w-3.5 h-3.5 text-accent"></i> Elevasi Tanah (DEM)</span>
+            <button id="btn-check-dem" type="button" class="text-[10px] px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-sand transition">Cek Elevasi</button>
+          </div>
+          <div id="dem-result" class="text-[10px] text-slate-300 bg-slate-900/40 rounded-lg px-2 py-1.5">
+            Klik "Cek Elevasi" untuk analisis kontur area.
+          </div>
+        </div>
+      </div>
+
+      <!-- SIMULATOR PENERBANGAN -->
+      <div class="glass-card rounded-xl p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-[11px] font-semibold text-white flex items-center gap-1.5">
+            <i data-lucide="navigation" class="w-3.5 h-3.5 text-accent"></i> Simulator Terbang
+          </h3>
+          <span id="sim-progress" class="text-[10px] text-sand font-mono">0%</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-sim-play" type="button" class="flex-1 btn-primary py-1.5 rounded-lg text-[11px] font-semibold text-white flex items-center justify-center gap-1">
+            <i data-lucide="play" class="w-3.5 h-3.5"></i> Putar
+          </button>
+          <button id="btn-sim-reset" type="button" class="glass-card hover:bg-white/15 px-3 py-1.5 rounded-lg text-[11px] font-semibold text-slate-200 transition">
+            Reset
+          </button>
+        </div>
+        <div id="sim-telemetry" class="text-[10px] font-mono text-slate-300 bg-slate-900/45 rounded-lg px-2 py-1.5 truncate">
+          Lat: - | Lng: - | Alt: - m
+        </div>
+      </div>
+
+      <!-- PROYEK TERSIMPAN (LOCALSTORAGE) -->
+      <div class="glass-card rounded-xl p-3 space-y-2">
+        <h3 class="text-[11px] font-semibold text-white flex items-center gap-1.5">
+          <i data-lucide="folder-heart" class="w-3.5 h-3.5 text-accent"></i> Proyek Tersimpan
+        </h3>
+        <div class="flex gap-1.5">
+          <input id="project-name-input" type="text" placeholder="Nama proyek..." class="flex-1 bg-slate-900/60 border border-white/15 rounded-lg px-2 py-1 text-[11px] text-white placeholder-slate-400 focus:outline-none focus:border-sky-400" />
+          <button id="btn-save-project" type="button" class="btn-primary px-2.5 py-1 rounded-lg text-[10px] font-semibold text-white shrink-0">Simpan</button>
+        </div>
+        <div id="saved-projects-list" class="space-y-1.5 max-h-32 overflow-y-auto">
+          <div class="text-slate-400 text-[10px]">Belum ada proyek tersimpan.</div>
+        </div>
+      </div>
+
+      <!-- EKSPOR & KIRIM KE DJI RC -->
+      <div class="glass-card rounded-xl p-3 space-y-2">
+        <h3 class="text-[11px] font-semibold text-white flex items-center gap-1.5">
+          <i data-lucide="download" class="w-3.5 h-3.5 text-accent"></i> Ekspor Misi
+        </h3>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btn-export-kmz" type="button" class="btn-primary py-1.5 rounded-lg text-[10px] font-semibold text-white">KMZ (DJI Fly)</button>
+          <button id="btn-export-csv" type="button" class="glass-card hover:bg-white/15 py-1.5 rounded-lg text-[10px] font-semibold text-sand transition">CSV (Litchi)</button>
+          <button id="btn-export-kml" type="button" class="glass-card hover:bg-white/15 py-1.5 rounded-lg text-[10px] font-semibold text-slate-200 transition">KML (Dronelink)</button>
+          <button id="btn-export-geojson" type="button" class="glass-card hover:bg-white/15 py-1.5 rounded-lg text-[10px] font-semibold text-slate-200 transition">GeoJSON</button>
+        </div>
+        <button id="btn-send-dji-rc" type="button" class="w-full py-2 rounded-lg bg-emerald-600/80 hover:bg-emerald-500/80 border border-emerald-400/30 text-[11px] font-semibold text-white flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="usb" class="w-3.5 h-3.5"></i> Kirim ke DJI RC (USB)
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN MAP AREA -->
+  <main class="flex-1 relative h-full w-full">
+    <div id="map" class="w-full h-full z-10"></div>
+
+    <!-- Top-Left Controls: Toggle Sidebar, Pencarian Lokasi & Ringkasan Misi HUD -->
+    <div class="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-2 max-w-[calc(100%-90px)] pointer-events-none">
+      <button id="btn-toggle-sidebar" type="button" class="glass px-3 py-2 rounded-xl text-xs font-semibold text-white flex items-center gap-1.5 hover:bg-white/15 transition shrink-0 pointer-events-auto">
+        <i data-lucide="panel-left" class="w-4 h-4 text-accent"></i>
+        <span class="hidden sm:inline">Sidebar</span>
+      </button>
+      <form id="search-form" class="glass flex items-center rounded-xl overflow-hidden px-2.5 py-1.5 gap-1.5 w-52 sm:w-64 pointer-events-auto">
+        <i data-lucide="search" class="w-3.5 h-3.5 text-accent shrink-0"></i>
+        <input id="search-input" type="text" placeholder="Cari desa atau -6.118, 106.150" class="bg-transparent text-xs text-white placeholder-slate-400 focus:outline-none w-full" />
+        <button type="submit" class="text-[10px] font-semibold text-sand hover:text-white shrink-0">Cari</button>
+      </form>
+      <!-- Floating Ringkasan Misi HUD -->
+      <div class="hidden md:flex items-center gap-3 glass px-3 py-1.5 rounded-xl text-[11px] text-slate-200 pointer-events-auto">
+        <div class="flex items-center gap-1">
+          <i data-lucide="maximize" class="w-3.5 h-3.5 text-accent"></i>
+          <span id="hud-area" class="font-bold text-white">0.00 ha</span>
+        </div>
+        <span class="text-white/20">|</span>
+        <div class="flex items-center gap-1">
+          <i data-lucide="route" class="w-3.5 h-3.5 text-accent"></i>
+          <span id="hud-dist" class="font-bold text-white">0 m</span>
+        </div>
+        <span class="text-white/20">|</span>
+        <div class="flex items-center gap-1">
+          <i data-lucide="clock" class="w-3.5 h-3.5 text-sand"></i>
+          <span id="hud-time" class="font-bold text-sand">00:00</span>
+        </div>
+        <span class="text-white/20">|</span>
+        <div class="flex items-center gap-1">
+          <i data-lucide="camera" class="w-3.5 h-3.5 text-accent"></i>
+          <span id="hud-photos" class="font-bold text-white">0</span>
+        </div>
+        <span class="text-white/20">|</span>
+        <div class="flex items-center gap-1">
+          <i data-lucide="battery-charging" class="w-3.5 h-3.5 text-sand"></i>
+          <span id="hud-battery" class="font-bold text-emerald-300">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom-Left Hint -->
+    <div id="map-hint-wrapper" class="absolute bottom-3 left-3 z-20 flex items-center gap-1.5 glass px-2.5 py-1 rounded-full text-[10px] text-slate-200 max-w-[calc(100%-100px)] shadow-lg">
+      <div id="map-hint" class="truncate">
+        <span class="font-semibold text-white">2D Mapping:</span> Klik peta untuk menggambar poligon AOI. Geser titik putih untuk edit.
+      </div>
+      <button id="btn-close-hint" type="button" class="p-0.5 rounded-full hover:bg-white/15 text-slate-300 hover:text-white transition shrink-0" title="Tutup petunjuk" aria-label="Tutup petunjuk">
+        <i data-lucide="x" class="w-3 h-3"></i>
+      </button>
+    </div>
+
+    <!-- Bottom-Right Legend -->
+    <div class="hidden sm:flex absolute bottom-6 right-3 z-20 glass px-2.5 py-1.5 rounded-xl items-center gap-3 text-[10px] text-slate-200">
+      <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-[#4BB4DE] inline-block"></span> Jalur</span>
+      <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#EFDBCB] inline-block"></span> Foto/POI</span>
+    </div>
+  </main>
+
+  <!-- MODAL KIRIM KE DJI RC -->
+  <div id="dji-rc-modal" class="fixed inset-0 z-[900] hidden items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+    <div class="glass rounded-2xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="p-4 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold text-white flex items-center gap-2"><i data-lucide="usb" class="w-4 h-4 text-accent"></i> Kirim ke DJI RC (Replace Misi)</h3>
+          <p class="text-[11px] text-slate-300">Pilih folder <code class="text-sand">Android/data/dji.go.v5/files/waypoint</code></p>
+        </div>
+        <button id="btn-close-rc-modal" type="button" class="p-1.5 rounded-lg hover:bg-white/10 text-slate-300"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-4 space-y-3 overflow-y-auto flex-1">
+        <button id="btn-pick-rc-folder" type="button" class="w-full btn-primary py-2.5 rounded-xl text-xs font-semibold text-white flex items-center justify-center gap-2">
+          <i data-lucide="folder-open" class="w-4 h-4"></i> Pilih Folder Waypoint DJI RC
+        </button>
+        <div id="rc-missions-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. INISIALISASI TEMA, UI & PETA GOOGLE SATELLITE
+    // =========================================================================
+    lucide.createIcons();
+
+    const dronePresets = {
+      mini5pro:  { name: 'DJI Mini 5 Pro', sensorW: 13.2, sensorH: 8.8, focal: 8.8, imgW: 4000, imgH: 3000 },
+      mavicmini: { name: 'DJI Mavic Mini', sensorW: 6.17, sensorH: 4.55, focal: 4.49, imgW: 4000, imgH: 3000 },
+      mini4pro:  { name: 'DJI Mini 4 Pro', sensorW: 9.6,  sensorH: 7.2,  focal: 6.72, imgW: 4032, imgH: 3024 },
+      air3:      { name: 'DJI Air 3',      sensorW: 9.6,  sensorH: 7.2,  focal: 6.72, imgW: 4032, imgH: 3024 },
+      mavic3e:   { name: 'DJI Mavic 3E',   sensorW: 17.3, sensorH: 13.0, focal: 12.29, imgW: 5280, imgH: 3956 }
+    };
+
+    const state = {
+      mode: 'grid', // 'grid' | 'oblique' | 'corridor' | 'orbit' | 'panorama'
+      points: [],   // LatLng array untuk AOI / Corridor / POI
+      waypoints: [], // Array of { lat, lng, alt, heading, gimbalPitch, action }
+      photoPoints: [],
+      totalDist: 0,
+      areaSqM: 0,
+      estTimeSec: 0,
+      simTimer: null,
+      simRafId: null,
+      simPaused: false,
+      simDist: 0,
+      simLastTime: 0,
+      simMarker: null
+    };
+
+    // Terapkan tema tersimpan
+    const savedTheme = localStorage.getItem('aeroplan_theme') || 'ocean';
+    document.documentElement.setAttribute('data-theme', savedTheme);
+
+    document.querySelectorAll('[data-set-theme]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const t = btn.getAttribute('data-set-theme');
+        document.documentElement.setAttribute('data-theme', t);
+        localStorage.setItem('aeroplan_theme', t);
+        showToast(`Tema diubah ke ${t.toUpperCase()}`, 'info');
+      });
+    });
+
+    // Inisialisasi Leaflet dengan Google Satellite sebagai default
+    const map = L.map('map', { zoomControl: false }).setView([-6.118, 106.150], 16);
+    L.control.zoom({ position: 'topright' }).addTo(map);
+
+    const googleSat = L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', { maxZoom: 21, attribution: 'Google Satellite' }).addTo(map);
+    const googleHybrid = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { maxZoom: 21, attribution: 'Google Hybrid' });
+    const googleRoad = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', { maxZoom: 21, attribution: 'Google Roadmap' });
+    const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: 'OpenStreetMap' });
+
+    L.control.layers({
+      'Google Satellite': googleSat,
+      'Google Hybrid': googleHybrid,
+      'Google Roadmap': googleRoad,
+      'OpenStreetMap': osmLayer
+    }, null, { position: 'topright' }).addTo(map);
+
+    const polygonLayer = L.layerGroup().addTo(map);
+    const pathLayer = L.layerGroup().addTo(map);
+    const footprintLayer = L.layerGroup().addTo(map);
+    const markerLayer = L.layerGroup().addTo(map);
+    const simLayer = L.layerGroup().addTo(map);
+
+    // Toggle Sidebar & Tutup Hint
+    document.getElementById('btn-toggle-sidebar')?.addEventListener('click', () => {
+      document.getElementById('sidebar')?.classList.toggle('hidden');
+      setTimeout(() => map.invalidateSize(), 220);
+    });
+    document.getElementById('btn-close-hint')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.getElementById('map-hint-wrapper')?.classList.add('hidden');
+    });
+
+    // =========================================================================
+    // 2. UTILITAS GEOSPASIAL, TOAST & KALKULASI KAMERA
+    // =========================================================================
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600/90 border-emerald-400/40',
+        error: 'bg-red-600/90 border-red-400/40',
+        info: 'bg-slate-800/90 border-sky-400/40'
+      };
+      el.className = `pointer-events-auto glass px-3 py-2 rounded-xl text-xs font-medium text-white border ${colors[type] || colors.info} shadow-lg`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3200);
+    }
+
+    function haversineDist(p1, p2) {
+      const R = 6371000;
+      const dLat = (p2.lat - p1.lat) * Math.PI / 180;
+      const dLng = (p2.lng - p1.lng) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(p1.lat * Math.PI / 180) * Math.cos(p2.lat * Math.PI / 180) *
+                Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function calcBearing(p1, p2) {
+      const lat1 = p1.lat * Math.PI / 180;
+      const lat2 = p2.lat * Math.PI / 180;
+      const dLng = (p2.lng - p1.lng) * Math.PI / 180;
+      const y = Math.sin(dLng) * Math.cos(lat2);
+      const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+      return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+    }
+
+    function destPoint(lat, lng, dist, bearingDeg) {
+      const R = 6371000;
+      const brng = bearingDeg * Math.PI / 180;
+      const lat1 = lat * Math.PI / 180;
+      const lng1 = lng * Math.PI / 180;
+      const lat2 = Math.asin(Math.sin(lat1) * Math.cos(dist / R) + Math.cos(lat1) * Math.sin(dist / R) * Math.cos(brng));
+      const lng2 = lng1 + Math.atan2(Math.sin(brng) * Math.sin(dist / R) * Math.cos(lat1), Math.cos(dist / R) - Math.sin(lat1) * Math.sin(lat2));
+      return { lat: lat2 * 180 / Math.PI, lng: lng2 * 180 / Math.PI };
+    }
+
+    function calcPolygonArea(pts) {
+      if (pts.length < 3) return 0;
+      const ref = pts[0];
+      const coords = pts.map(p => ({
+        x: (p.lng - ref.lng) * 111320 * Math.cos(ref.lat * Math.PI / 180),
+        y: (p.lat - ref.lat) * 110540
+      }));
+      let area = 0;
+      for (let i = 0; i < coords.length; i++) {
+        const j = (i + 1) % coords.length;
+        area += coords[i].x * coords[j].y - coords[j].x * coords[i].y;
+      }
+      return Math.abs(area / 2);
+    }
+
+    function getCameraMetrics() {
+      const preset = dronePresets[document.getElementById('drone-preset').value] || dronePresets.mini5pro;
+      const alt = parseFloat(document.getElementById('param-alt').value) || 60;
+      const speed = parseFloat(document.getElementById('param-speed').value) || 5;
+      const front = (parseFloat(document.getElementById('param-front').value) || 75) / 100;
+      const side = (parseFloat(document.getElementById('param-side').value) || 70) / 100;
+      const groundW = (preset.sensorW * alt) / preset.focal;
+      const groundH = (preset.sensorH * alt) / preset.focal;
+      const gsdCm = (groundW / preset.imgW) * 100;
+      const idealSpacingFront = Math.max(4, groundH * (1 - front));
+      const idealIntervalSec = idealSpacingFront / speed;
+
+      const shutterMode = document.getElementById('param-shutter-mode')?.value || 'auto';
+      const manualSec = Math.max(0.5, parseFloat(document.getElementById('param-shutter-sec')?.value) || 2);
+      const activeIntervalSec = shutterMode === 'manual' ? manualSec : idealIntervalSec;
+      const activeSpacingFront = shutterMode === 'manual' ? Math.max(2, speed * manualSec) : idealSpacingFront;
+
+      return {
+        alt, gsdCm, groundW, groundH,
+        idealIntervalSec,
+        activeIntervalSec,
+        shutterMode,
+        spacingFront: activeSpacingFront,
+        spacingSide: Math.max(4, groundW * (1 - side))
+      };
+    }
+
+    function generateGridLines(polyPts, angleDeg, spacingSide, spacingFront, alt, gimbalPitch) {
+      const ref = polyPts[0];
+      const rad = -angleDeg * Math.PI / 180;
+      const toLocal = (p) => {
+        const x = (p.lng - ref.lng) * 111320 * Math.cos(ref.lat * Math.PI / 180);
+        const y = (p.lat - ref.lat) * 110540;
+        return { x: x * Math.cos(rad) - y * Math.sin(rad), y: x * Math.sin(rad) + y * Math.cos(rad) };
+      };
+      const toGeo = (pt) => {
+        const r = -rad;
+        const x = pt.x * Math.cos(r) - pt.y * Math.sin(r);
+        const y = pt.x * Math.sin(r) + pt.y * Math.cos(r);
+        return {
+          lat: ref.lat + y / 110540,
+          lng: ref.lng + x / (111320 * Math.cos(ref.lat * Math.PI / 180))
+        };
+      };
+
+      const local = polyPts.map(toLocal);
+      const minX = Math.min(...local.map(p => p.x));
+      const maxX = Math.max(...local.map(p => p.x));
+      const wps = [];
+      const photos = [];
+      let lineIdx = 0;
+
+      for (let x = minX; x <= maxX; x += spacingSide) {
+        const ys = [];
+        for (let i = 0; i < local.length; i++) {
+          const a = local[i], b = local[(i + 1) % local.length];
+          if ((a.x <= x && b.x > x) || (b.x <= x && a.x > x)) {
+            const t = (x - a.x) / (b.x - a.x);
+            ys.push(a.y + t * (b.y - a.y));
+          }
+        }
+        if (ys.length < 2) continue;
+        ys.sort((a, b) => a - b);
+        const yStart = lineIdx % 2 === 0 ? ys[0] : ys[ys.length - 1];
+        const yEnd = lineIdx % 2 === 0 ? ys[ys.length - 1] : ys[0];
+        const pStart = toGeo({ x, y: yStart });
+        const pEnd = toGeo({ x, y: yEnd });
+        wps.push({ ...pStart, alt, heading: angleDeg, gimbalPitch, action: 'photo' });
+        wps.push({ ...pEnd, alt, heading: angleDeg, gimbalPitch, action: 'photo' });
+
+        const lineLen = Math.abs(yEnd - yStart);
+        const steps = Math.max(1, Math.floor(lineLen / spacingFront));
+        for (let s = 0; s <= steps; s++) {
+          const y = yStart + (yEnd - yStart) * (s / steps);
+          photos.push({ ...toGeo({ x, y }), heading: angleDeg });
+        }
+        lineIdx++;
+      }
+      return { wps, photos };
+    }
+
+    // =========================================================================
+    // 3. GENERATE MISI & RENDER PETA
+    // =========================================================================
+    function updateMission() {
+      polygonLayer.clearLayers();
+      pathLayer.clearLayers();
+      footprintLayer.clearLayers();
+      markerLayer.clearLayers();
+      state.waypoints = [];
+      state.photoPoints = [];
+      state.totalDist = 0;
+      state.areaSqM = 0;
+
+      const cam = getCameraMetrics();
+      const speed = parseFloat(document.getElementById('param-speed').value) || 5;
+      const angle = parseFloat(document.getElementById('param-angle').value) || 0;
+      document.getElementById('drone-gsd-badge').textContent = `GSD: ${cam.gsdCm.toFixed(2)} cm/px`;
+
+      // Update tampilan interval foto (timer)
+      const valInterval = document.getElementById('val-shutter-interval');
+      const hintInterval = document.getElementById('shutter-hint');
+      if (valInterval) {
+        if (cam.shutterMode === 'auto') {
+          valInterval.textContent = `Auto (${cam.activeIntervalSec.toFixed(1)} dtk)`;
+          if (hintInterval) hintInterval.textContent = `Rekomendasi DJI Timer: set ~${Math.max(1, Math.round(cam.activeIntervalSec))} dtk untuk front overlap yang dipilih.`;
+        } else {
+          const effOverlap = Math.max(0, Math.min(99, (1 - (cam.spacingFront / cam.groundH)) * 100));
+          valInterval.textContent = `Manual (${cam.activeIntervalSec.toFixed(1)} dtk)`;
+          if (hintInterval) hintInterval.textContent = `Overlap aktual pada kecepatan ${speed} m/s: ~${effOverlap.toFixed(0)}% (ideal: ${cam.idealIntervalSec.toFixed(1)} dtk).`;
+        }
+      }
+
+      // 1. Render Marker Titik (Vertex / POI) yang bisa digeser (draggable)
+      state.points.forEach((pt, idx) => {
+        const isPoi = (state.mode === 'orbit' || state.mode === 'panorama');
+        const icon = L.divIcon({
+          className: '',
+          html: isPoi
+            ? `<div class="poi-marker">${state.mode === 'orbit' ? 'POI' : '360'}</div>`
+            : `<div class="vertex-marker"></div>`,
+          iconSize: isPoi ? [22, 22] : [14, 14],
+          iconAnchor: isPoi ? [11, 11] : [7, 7]
+        });
+        const m = L.marker([pt.lat, pt.lng], { icon, draggable: true }).addTo(markerLayer);
+        m.on('dragend', (ev) => {
+          const pos = ev.target.getLatLng();
+          state.points[idx] = { lat: pos.lat, lng: pos.lng };
+          updateMission();
+        });
+      });
+
+      // 2. Hitung & Gambar Jalur berdasarkan 5 Tipe Misi
+      if (state.mode === 'grid' || state.mode === 'oblique') {
+        if (state.points.length >= 2) {
+          L.polygon(state.points.map(p => [p.lat, p.lng]), {
+            color: '#4BB4DE',
+            weight: 2,
+            fillColor: '#3B8AC4',
+            fillOpacity: 0.14
+          }).addTo(polygonLayer);
+        }
+        if (state.points.length >= 3) {
+          state.areaSqM = calcPolygonArea(state.points);
+          const pitch = state.mode === 'oblique' ? -45 : -90;
+          const g1 = generateGridLines(state.points, angle, cam.spacingSide, cam.spacingFront, cam.alt, pitch);
+          state.waypoints.push(...g1.wps);
+          state.photoPoints.push(...g1.photos);
+
+          if (state.mode === 'oblique') {
+            const g2 = generateGridLines(state.points, (angle + 90) % 360, cam.spacingSide, cam.spacingFront, cam.alt, -45);
+            state.waypoints.push(...g2.wps);
+            state.photoPoints.push(...g2.photos);
+          }
+
+          // Visualisasi Footprint Kamera (diputar mengikuti heading)
+          if (document.getElementById('toggle-footprint')?.checked) {
+            const halfW = cam.groundW / 2;
+            const halfH = cam.groundH / 2;
+            state.photoPoints.forEach(pt => {
+              const h = pt.heading || angle;
+              const cornersLocal = [
+                { x: -halfW, y: -halfH },
+                { x: halfW, y: -halfH },
+                { x: halfW, y: halfH },
+                { x: -halfW, y: halfH }
+              ];
+              const rad = h * Math.PI / 180;
+              const cosR = Math.cos(rad);
+              const sinR = Math.sin(rad);
+              const cosLat = Math.cos(pt.lat * Math.PI / 180);
+              const polyCorners = cornersLocal.map(c => {
+                const rx = c.x * cosR - c.y * sinR;
+                const ry = c.x * sinR + c.y * cosR;
+                return [
+                  pt.lat + ry / 110540,
+                  pt.lng + rx / (111320 * cosLat)
+                ];
+              });
+              L.polygon(polyCorners, {
+                color: '#EFDBCB',
+                weight: 0.8,
+                opacity: 0.5,
+                fillColor: '#4BB4DE',
+                fillOpacity: 0.06,
+                dashArray: '3,3',
+                interactive: false
+              }).addTo(footprintLayer);
+            });
+          }
+        }
+      } else if (state.mode === 'corridor') {
+        if (state.points.length >= 2) {
+          L.polyline(state.points.map(p => [p.lat, p.lng]), {
+            color: '#EFDBCB',
+            weight: 2,
+            dashArray: '5,5'
+          }).addTo(polygonLayer);
+
+          for (let i = 0; i < state.points.length; i++) {
+            const p = state.points[i];
+            const next = state.points[i + 1] || state.points[i - 1];
+            const hdg = calcBearing(p, next);
+            state.waypoints.push({ lat: p.lat, lng: p.lng, alt: cam.alt, heading: hdg, gimbalPitch: -90, action: 'photo' });
+            if (i < state.points.length - 1) {
+              const segDist = haversineDist(p, state.points[i + 1]);
+              const steps = Math.max(1, Math.floor(segDist / cam.spacingFront));
+              for (let s = 0; s <= steps; s++) {
+                const t = s / steps;
+                state.photoPoints.push({
+                  lat: p.lat + (state.points[i + 1].lat - p.lat) * t,
+                  lng: p.lng + (state.points[i + 1].lng - p.lng) * t,
+                  heading: hdg
+                });
+              }
+            }
+          }
+        }
+      } else if (state.mode === 'orbit' && state.points.length >= 1) {
+        const poi = state.points[0];
+        const radius = 35;
+        const pts = 24;
+        L.circle([poi.lat, poi.lng], { radius, color: '#4BB4DE', weight: 1.5, fillOpacity: 0.08 }).addTo(polygonLayer);
+        for (let i = 0; i <= pts; i++) {
+          const brng = (i / pts) * 360;
+          const dp = destPoint(poi.lat, poi.lng, radius, brng);
+          state.waypoints.push({ lat: dp.lat, lng: dp.lng, alt: cam.alt, heading: (brng + 180) % 360, gimbalPitch: -30, action: 'photo' });
+          if (i < pts) state.photoPoints.push({ lat: dp.lat, lng: dp.lng, heading: (brng + 180) % 360 });
+        }
+      } else if (state.mode === 'panorama' && state.points.length >= 1) {
+        const poi = state.points[0];
+        const shots = parseInt(document.getElementById('param-pano-shots')?.value || '8', 10);
+        const layers = parseInt(document.getElementById('param-pano-layers')?.value || '3', 10);
+        state.waypoints.push({ lat: poi.lat, lng: poi.lng, alt: cam.alt, heading: 0, gimbalPitch: -30, action: 'panorama' });
+        for (let i = 0; i < shots * layers; i++) {
+          state.photoPoints.push({ lat: poi.lat, lng: poi.lng, heading: (i % shots) * (360 / shots) });
+        }
+      }
+
+      // Gambar garis jalur & hitung jarak
+      if (state.waypoints.length > 1) {
+        L.polyline(state.waypoints.map(p => [p.lat, p.lng]), { color: '#4BB4DE', weight: 2.5, opacity: 0.9 }).addTo(pathLayer);
+        for (let i = 1; i < state.waypoints.length; i++) {
+          state.totalDist += haversineDist(state.waypoints[i - 1], state.waypoints[i]);
+        }
+      }
+      state.photoPoints.forEach(pt => {
+        L.circleMarker([pt.lat, pt.lng], { radius: 2.5, color: '#EFDBCB', fillColor: '#EFDBCB', fillOpacity: 0.9, weight: 0 }).addTo(pathLayer);
+      });
+
+      // Update statistik
+      state.estTimeSec = speed > 0 ? state.totalDist / speed : 0;
+      const mins = Math.floor(state.estTimeSec / 60);
+      const secs = Math.floor(state.estTimeSec % 60);
+      document.getElementById('stat-area').textContent = `${(state.areaSqM / 10000).toFixed(2)} ha`;
+      document.getElementById('stat-dist').textContent = `${Math.round(state.totalDist)} m`;
+      document.getElementById('stat-time').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      document.getElementById('stat-photos').textContent = `${state.photoPoints.length} / ${state.waypoints.length}`;
+
+      // Sinkronkan ke Ringkasan Misi HUD di atas peta
+      document.getElementById('hud-area').textContent = `${(state.areaSqM / 10000).toFixed(2)} ha`;
+      document.getElementById('hud-dist').textContent = `${Math.round(state.totalDist)} m`;
+      document.getElementById('hud-time').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      document.getElementById('hud-photos').textContent = `${state.photoPoints.length}`;
+
+      updateBatteryEstimate();
+    }
+
+    function updateBatteryEstimate() {
+      const batMin = Math.max(5, parseFloat(document.getElementById('param-battery-min').value) || 20);
+      const totalMin = state.estTimeSec / 60;
+      const count = totalMin > 0 ? Math.ceil(totalMin / batMin) : 0;
+      const el = document.getElementById('battery-estimate');
+      const hudBat = document.getElementById('hud-battery');
+      if (hudBat) {
+        hudBat.textContent = `${count} bat`;
+        hudBat.className = count <= 1 ? 'font-bold text-emerald-300' : 'font-bold text-amber-300';
+      }
+      if (count <= 1) {
+        el.innerHTML = `Kebutuhan: <strong class="text-emerald-300">${count} baterai</strong> (${totalMin.toFixed(1)} mnt)`;
+      } else {
+        el.innerHTML = `Kebutuhan: <strong class="text-amber-300">${count} baterai</strong> (${totalMin.toFixed(1)} mnt — disarankan split ${count} sesi)`;
+      }
+    }
+
+    // Klik peta untuk menambah titik
+    map.on('click', (e) => {
+      if (state.mode === 'orbit' || state.mode === 'panorama') {
+        state.points = [{ lat: e.latlng.lat, lng: e.latlng.lng }];
+      } else {
+        state.points.push({ lat: e.latlng.lat, lng: e.latlng.lng });
+      }
+      updateMission();
+    });
+
+    // Switch tab 5 tipe misi
+    const hints = {
+      grid: '<span class="font-semibold text-white">2D Mapping:</span> Klik peta untuk menggambar poligon AOI. Geser titik putih untuk edit.',
+      oblique: '<span class="font-semibold text-white">Oblique 3D:</span> Cross-grid 90° dengan gimbal miring. Gambar min. 3 titik poligon.',
+      corridor: '<span class="font-semibold text-white">Corridor:</span> Klik peta untuk menggambar garis tengah jalan/saluran (min. 2 titik).',
+      orbit: '<span class="font-semibold text-white">Orbit 3D:</span> Klik satu titik POI di peta untuk jalur melingkar.',
+      panorama: '<span class="font-semibold text-white">Panorama 360°:</span> Klik satu titik target pemotretan panorama.'
+    };
+    document.querySelectorAll('.mission-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.mission-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        state.mode = tab.getAttribute('data-mode');
+        document.getElementById('panel-grid-params').classList.toggle('hidden', !(state.mode === 'grid' || state.mode === 'oblique'));
+        document.getElementById('panel-corridor-params').classList.toggle('hidden', state.mode !== 'corridor');
+        document.getElementById('panel-orbit-params').classList.toggle('hidden', state.mode !== 'orbit');
+        document.getElementById('panel-pano-params').classList.toggle('hidden', state.mode !== 'panorama');
+        document.getElementById('map-hint').innerHTML = hints[state.mode];
+        document.getElementById('map-hint-wrapper')?.classList.remove('hidden');
+        updateMission();
+      });
+    });
+
+    // Bind semua slider & input parameter
+    ['alt', 'speed', 'front', 'side', 'angle', 'corridor-width', 'orbit-radius', 'orbit-points', 'pano-shots', 'pano-layers'].forEach(id => {
+      const input = document.getElementById(`param-${id}`);
+      const label = document.getElementById(`val-${id}`);
+      input?.addEventListener('input', () => {
+        if (label) label.textContent = input.value;
+        updateMission();
+      });
+    });
+    document.getElementById('drone-preset').addEventListener('change', updateMission);
+    document.getElementById('toggle-footprint').addEventListener('change', updateMission);
+    document.getElementById('param-battery-min').addEventListener('input', updateBatteryEstimate);
+    document.getElementById('param-shutter-mode')?.addEventListener('change', (e) => {
+      const secInput = document.getElementById('param-shutter-sec');
+      if (secInput) secInput.disabled = e.target.value !== 'manual';
+      updateMission();
+    });
+    document.getElementById('param-shutter-sec')?.addEventListener('input', updateMission);
+
+    // Muat contoh misi
+    document.getElementById('btn-sample')?.addEventListener('click', () => {
+      const c = map.getCenter();
+      if (state.mode === 'orbit' || state.mode === 'panorama') {
+        state.points = [{ lat: c.lat, lng: c.lng }];
+      } else if (state.mode === 'corridor') {
+        state.points = [
+          { lat: c.lat - 0.0012, lng: c.lng - 0.0020 },
+          { lat: c.lat + 0.0002, lng: c.lng },
+          { lat: c.lat + 0.0014, lng: c.lng + 0.0022 }
+        ];
+      } else {
+        state.points = [
+          { lat: c.lat + 0.0012, lng: c.lng - 0.0015 },
+          { lat: c.lat + 0.0012, lng: c.lng + 0.0015 },
+          { lat: c.lat - 0.0012, lng: c.lng + 0.0015 },
+          { lat: c.lat - 0.0012, lng: c.lng - 0.0015 }
+        ];
+      }
+      updateMission();
+      showToast('Contoh misi berhasil dimuat', 'success');
+    });
+    document.getElementById('btn-reset')?.addEventListener('click', () => {
+      state.points = [];
+      stopSim();
+      updateMission();
+      showToast('Misi dibersihkan', 'info');
+    });
+
+    // =========================================================================
+    // 6. SIMULATOR PENERBANGAN LIVE (SMOOTH 60 FPS INTERPOLATION)
+    // =========================================================================
+    function stopSim() {
+      if (state.simRafId) cancelAnimationFrame(state.simRafId);
+      state.simRafId = null;
+      state.simPaused = false;
+      state.simDist = 0;
+      state.simLastTime = 0;
+      state.simMarker = null;
+      simLayer.clearLayers();
+      const btn = document.getElementById('btn-sim-play');
+      if (btn) btn.innerHTML = '<i data-lucide="play" class="w-3.5 h-3.5"></i> Putar';
+      const prog = document.getElementById('sim-progress');
+      if (prog) prog.textContent = '0%';
+      const tel = document.getElementById('sim-telemetry');
+      if (tel) tel.textContent = 'Lat: - | Lng: - | Alt: - m';
+      lucide.createIcons();
+    }
+
+    function getInterpolatedPos(waypoints, cumDist, targetDist) {
+      for (let i = 0; i < cumDist.length - 1; i++) {
+        if (targetDist >= cumDist[i] && targetDist <= cumDist[i + 1]) {
+          const segLen = cumDist[i + 1] - cumDist[i];
+          const t = segLen > 0 ? (targetDist - cumDist[i]) / segLen : 0;
+          const p1 = waypoints[i], p2 = waypoints[i + 1];
+          return {
+            lat: p1.lat + (p2.lat - p1.lat) * t,
+            lng: p1.lng + (p2.lng - p1.lng) * t,
+            alt: p1.alt + (p2.alt - p1.alt) * t,
+            bearing: segLen > 0.1 ? calcBearing(p1, p2) : (p1.heading || 0)
+          };
+        }
+      }
+      const last = waypoints[waypoints.length - 1];
+      return { lat: last.lat, lng: last.lng, alt: last.alt, bearing: last.heading || 0 };
+    }
+
+    document.getElementById('btn-sim-reset').addEventListener('click', stopSim);
+    document.getElementById('btn-sim-play').addEventListener('click', () => {
+      if (state.waypoints.length < 2) return showToast('Belum ada jalur untuk disimulasikan', 'error');
+
+      // Pause jika sedang berjalan
+      if (state.simRafId && !state.simPaused) {
+        cancelAnimationFrame(state.simRafId);
+        state.simRafId = null;
+        state.simPaused = true;
+        document.getElementById('btn-sim-play').innerHTML = '<i data-lucide="play" class="w-3.5 h-3.5"></i> Lanjut';
+        lucide.createIcons();
+        return;
+      }
+
+      // Hitung jarak kumulatif jalur
+      const cumDist = [0];
+      for (let i = 1; i < state.waypoints.length; i++) {
+        cumDist.push(cumDist[i - 1] + haversineDist(state.waypoints[i - 1], state.waypoints[i]));
+      }
+      const totalLen = cumDist[cumDist.length - 1];
+      if (totalLen <= 0) return showToast('Jarak jalur terlalu pendek untuk simulasi', 'error');
+
+      const speed = Math.max(2, parseFloat(document.getElementById('param-speed').value) || 5);
+      // Percepat simulasi visual (8x kecepatan nyata) agar nyaman dilihat
+      const simSpeedMps = speed * 8;
+
+      if (!state.simMarker) {
+        const droneSvg = `<svg width="26" height="26" viewBox="0 0 24 24" fill="#EFDBCB" stroke="#132238" stroke-width="1.5" class="drone-sim-icon"><polygon points="12 2 19 21 12 17 5 21 12 2"/></svg>`;
+        const icon = L.divIcon({ className: '', html: droneSvg, iconSize: [26, 26], iconAnchor: [13, 13] });
+        state.simMarker = L.marker([state.waypoints[0].lat, state.waypoints[0].lng], { icon }).addTo(simLayer);
+      }
+
+      state.simPaused = false;
+      state.simLastTime = performance.now();
+      document.getElementById('btn-sim-play').innerHTML = '<i data-lucide="pause" class="w-3.5 h-3.5"></i> Jeda';
+      lucide.createIcons();
+
+      function animate(now) {
+        const dt = (now - state.simLastTime) / 1000;
+        state.simLastTime = now;
+        state.simDist += simSpeedMps * dt;
+
+        if (state.simDist >= totalLen) {
+          const end = state.waypoints[state.waypoints.length - 1];
+          state.simMarker.setLatLng([end.lat, end.lng]);
+          document.getElementById('sim-progress').textContent = '100%';
+          stopSim();
+          showToast('Simulasi selesai', 'success');
+          return;
+        }
+
+        const pos = getInterpolatedPos(state.waypoints, cumDist, state.simDist);
+        state.simMarker.setLatLng([pos.lat, pos.lng]);
+        const svgEl = state.simMarker.getElement()?.querySelector('svg');
+        if (svgEl) svgEl.style.transform = `rotate(${pos.bearing}deg)`;
+
+        const pct = Math.min(100, Math.round((state.simDist / totalLen) * 100));
+        document.getElementById('sim-progress').textContent = `${pct}%`;
+        document.getElementById('sim-telemetry').textContent = `Lat: ${pos.lat.toFixed(6)} | Lng: ${pos.lng.toFixed(6)} | Alt: ${pos.alt.toFixed(0)} m`;
+
+        state.simRafId = requestAnimationFrame(animate);
+      }
+
+      state.simRafId = requestAnimationFrame(animate);
+    });
+
+    // =========================================================================
+    // 7. PROYEK TERSIMPAN (LOCALSTORAGE)
+    // =========================================================================
+    function renderSavedProjects() {
+      const list = document.getElementById('saved-projects-list');
+      const items = JSON.parse(localStorage.getItem('aeroplan_projects') || '[]');
+      if (!items.length) {
+        list.innerHTML = '<div class="text-slate-400 text-[10px]">Belum ada proyek tersimpan.</div>';
+        return;
+      }
+      list.innerHTML = items.map((p, i) => `
+        <div class="flex items-center justify-between bg-slate-900/45 rounded-lg px-2 py-1.5">
+          <div class="min-w-0">
+            <div class="text-[11px] font-medium text-white truncate">${p.name}</div>
+            <div class="text-[9px] text-slate-400 uppercase">${p.mode} · ${p.points.length} titik</div>
+          </div>
+          <div class="flex gap-1 shrink-0">
+            <button type="button" onclick="loadProject(${i})" class="px-1.5 py-0.5 rounded bg-white/10 hover:bg-sky-500/40 text-[10px] text-sand">Muat</button>
+            <button type="button" onclick="deleteProject(${i})" class="px-1.5 py-0.5 rounded bg-white/10 hover:bg-red-500/40 text-[10px] text-red-300">×</button>
+          </div>
+        </div>
+      `).join('');
+    }
+    window.loadProject = (i) => {
+      const items = JSON.parse(localStorage.getItem('aeroplan_projects') || '[]');
+      const p = items[i];
+      if (!p) return;
+      state.points = p.points;
+      document.querySelector(`[data-mode="${p.mode}"]`)?.click();
+      if (p.points.length) map.setView([p.points[0].lat, p.points[0].lng], 16);
+      showToast(`Proyek "${p.name}" dimuat`, 'success');
+    };
+    window.deleteProject = (i) => {
+      const items = JSON.parse(localStorage.getItem('aeroplan_projects') || '[]');
+      items.splice(i, 1);
+      localStorage.setItem('aeroplan_projects', JSON.stringify(items));
+      renderSavedProjects();
+    };
+    document.getElementById('btn-save-project').addEventListener('click', () => {
+      const name = document.getElementById('project-name-input').value.trim() || `Misi ${new Date().toLocaleTimeString('id-ID')}`;
+      if (!state.points.length) return showToast('Belum ada titik misi untuk disimpan', 'error');
+      const items = JSON.parse(localStorage.getItem('aeroplan_projects') || '[]');
+      items.unshift({ name, mode: state.mode, points: state.points });
+      localStorage.setItem('aeroplan_projects', JSON.stringify(items));
+      document.getElementById('project-name-input').value = '';
+      renderSavedProjects();
+      showToast(`Proyek "${name}" disimpan`, 'success');
+    });
+    renderSavedProjects();
+
+    // =========================================================================
+    // 8. EKSPOR (KMZ DJI FLY, CSV LITCHI, KML DRONELINK, GEOJSON) & IMPORT
+    // =========================================================================
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function buildKMZBlob() {
+      const zip = new JSZip();
+      const speed = parseFloat(document.getElementById('param-speed').value);
+      const placemarks = state.waypoints.map((wp, i) => `
+        <Placemark>
+          <Point><coordinates>${wp.lng},${wp.lat}</coordinates></Point>
+          <wpml:index>${i}</wpml:index>
+          <wpml:executeHeight>${wp.alt}</wpml:executeHeight>
+          <wpml:waypointSpeed>${speed}</wpml:waypointSpeed>
+        </Placemark>`).join('\n');
+      const waylines = `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:wpml="http://www.dji.com/wpmz/1.0.2">
+  <Document><Folder><wpml:templateId>0</wpml:templateId>${placemarks}</Folder></Document>
+</kml>`;
+      zip.file('wpmz/waylines.wpml', waylines);
+      zip.file('wpmz/template.kml', waylines);
+      return await zip.generateAsync({ type: 'blob' });
+    }
+
+    document.getElementById('btn-export-kmz').addEventListener('click', async () => {
+      if (!state.waypoints.length) return showToast('Belum ada misi untuk diekspor', 'error');
+      const blob = await buildKMZBlob();
+      downloadBlob(blob, `AeroPlan_${state.mode}.kmz`);
+      showToast('File KMZ (DJI Fly) berhasil diunduh', 'success');
+    });
+
+    document.getElementById('btn-export-csv').addEventListener('click', () => {
+      if (!state.waypoints.length) return showToast('Belum ada misi untuk diekspor', 'error');
+      const header = 'latitude,longitude,altitude(m),heading(deg),curvesize(m),rotationdir,gimbalmode,gimbalpitchangle,actiontype1,actionparam1\n';
+      const rows = state.waypoints.map(wp => `${wp.lat},${wp.lng},${wp.alt},${wp.heading || 0},0,0,2,${wp.gimbalPitch ?? -90},1,0`).join('\n');
+      downloadBlob(new Blob([header + rows], { type: 'text/csv' }), `AeroPlan_Litchi_${state.mode}.csv`);
+      showToast('File CSV (Litchi) berhasil diunduh', 'success');
+    });
+
+    document.getElementById('btn-export-kml').addEventListener('click', () => {
+      if (!state.waypoints.length) return showToast('Belum ada misi untuk diekspor', 'error');
+      const coords = state.waypoints.map(wp => `${wp.lng},${wp.lat},${wp.alt}`).join(' ');
+      const kml = `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>AeroPlan ${state.mode}</name>
+<Placemark><LineString><altitudeMode>relativeToGround</altitudeMode><coordinates>${coords}</coordinates></LineString></Placemark>
+</Document></kml>`;
+      downloadBlob(new Blob([kml], { type: 'application/vnd.google-earth.kml+xml' }), `AeroPlan_${state.mode}.kml`);
+      showToast('File KML (Dronelink) berhasil diunduh', 'success');
+    });
+
+    document.getElementById('btn-export-geojson').addEventListener('click', () => {
+      if (!state.waypoints.length) return showToast('Belum ada misi untuk diekspor', 'error');
+      const gj = {
+        type: 'FeatureCollection',
+        features: [{
+          type: 'Feature',
+          properties: { mode: state.mode },
+          geometry: { type: 'LineString', coordinates: state.waypoints.map(wp => [wp.lng, wp.lat, wp.alt]) }
+        }]
+      };
+      downloadBlob(new Blob([JSON.stringify(gj, null, 2)], { type: 'application/json' }), `AeroPlan_${state.mode}.geojson`);
+      showToast('File GeoJSON berhasil diunduh', 'success');
+    });
+
+    // Import KML / GeoJSON
+    document.getElementById('btn-import').addEventListener('click', () => document.getElementById('import-file-input').click());
+    document.getElementById('import-file-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = reader.result;
+        const pts = [];
+        if (file.name.endsWith('.kml')) {
+          const match = text.match(/<coordinates>([\s\S]*?)<\/coordinates>/i);
+          if (match) {
+            match[1].trim().split(/\s+/).forEach(c => {
+              const [lng, lat] = c.split(',').map(Number);
+              if (!isNaN(lat) && !isNaN(lng)) pts.push({ lat, lng });
+            });
+          }
+        } else {
+          try {
+            const gj = JSON.parse(text);
+            const coords = gj.features?.[0]?.geometry?.coordinates || gj.geometry?.coordinates || [];
+            const flat = Array.isArray(coords[0]?.[0]) ? coords[0] : coords;
+            flat.forEach(c => { if (c.length >= 2) pts.push({ lat: c[1], lng: c[0] }); });
+          } catch {}
+        }
+        if (pts.length) {
+          state.points = pts;
+          map.fitBounds(pts.map(p => [p.lat, p.lng]));
+          updateMission();
+          showToast(`Berhasil impor ${pts.length} titik dari ${file.name}`, 'success');
+        } else {
+          showToast('Format file tidak berisi koordinat valid', 'error');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    // =========================================================================
+    // 9. KIRIM KE DJI RC (REPLACE OVER USB / FILE SYSTEM ACCESS API)
+    // =========================================================================
+    const rcModal = document.getElementById('dji-rc-modal');
+    document.getElementById('btn-send-dji-rc').addEventListener('click', () => {
+      rcModal.classList.remove('hidden');
+      rcModal.classList.add('flex');
+    });
+    document.getElementById('btn-close-rc-modal').addEventListener('click', () => {
+      rcModal.classList.add('hidden');
+      rcModal.classList.remove('flex');
+    });
+    document.getElementById('btn-pick-rc-folder').addEventListener('click', async () => {
+      if (!window.showDirectoryPicker) {
+        return showToast('Gunakan Chrome/Edge di desktop untuk akses folder DJI RC', 'error');
+      }
+      if (!state.waypoints.length) return showToast('Buat misi terlebih dahulu sebelum kirim', 'error');
+      try {
+        const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+        const grid = document.getElementById('rc-missions-grid');
+        grid.innerHTML = '';
+        for await (const entry of dirHandle.values()) {
+          if (entry.kind === 'directory') {
+            let kmzHandle = null;
+            for await (const sub of entry.values()) {
+              if (sub.kind === 'file' && sub.name.toLowerCase().endsWith('.kmz')) kmzHandle = sub;
+            }
+            if (kmzHandle) {
+              const card = document.createElement('div');
+              card.className = 'glass-card p-2.5 rounded-xl flex flex-col gap-2';
+              card.innerHTML = `<div class="text-xs font-semibold text-white truncate">${entry.name}</div><div class="text-[10px] text-slate-300 truncate">${kmzHandle.name}</div>`;
+              const btn = document.createElement('button');
+              btn.className = 'btn-primary py-1.5 rounded-lg text-[10px] font-semibold text-white';
+              btn.textContent = 'Ganti Misi Ini';
+              btn.onclick = async () => {
+                const blob = await buildKMZBlob();
+                const writable = await kmzHandle.createWritable();
+                await writable.write(blob);
+                await writable.close();
+                showToast(`Misi "${entry.name}" berhasil diperbarui!`, 'success');
+              };
+              card.appendChild(btn);
+              grid.appendChild(card);
+            }
+          }
+        }
+        if (!grid.children.length) grid.innerHTML = '<div class="text-xs text-slate-300 col-span-2">Tidak ditemukan file .kmz di dalam folder ini.</div>';
+      } catch (err) {
+        if (err.name !== 'AbortError') showToast('Gagal membuka folder DJI RC', 'error');
+      }
+    });
+  </script>
+</body>
+</html>
