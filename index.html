@@ -143,6 +143,16 @@
       color: #0f172a; font-weight: 700; font-size: 9px;
       box-shadow: 0 0 14px var(--glow);
     }
+    .home-marker {
+      width: 24px; height: 24px;
+      background: #10b981;
+      border: 3px solid #ffffff;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      color: #ffffff; font-weight: 800; font-size: 11px;
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.7);
+      cursor: grab;
+    }
     .drone-sim-icon {
       filter: drop-shadow(0 4px 8px rgba(0,0,0,0.65));
       transition: transform 0.1s linear;
@@ -166,6 +176,8 @@
 
   <!-- Hidden File Input untuk Import KML / GeoJSON -->
   <input id="import-file-input" type="file" accept=".kml,.geojson,.json" class="hidden" />
+  <!-- Hidden File Input untuk Overlay Referensi KML / GeoJSON -->
+  <input id="overlay-file-input" type="file" accept=".kml,.geojson,.json" class="hidden" />
 
   <!-- SIDEBAR KONTROL -->
   <aside id="sidebar" class="glass w-80 sm:w-[330px] h-full flex flex-col shrink-0 z-30">
@@ -189,6 +201,9 @@
             <button type="button" data-set-theme="sunset" class="w-3 h-3 rounded-full bg-[#fb923c] ring-1 ring-white/40 hover:scale-110 transition" title="Sunset"></button>
             <button type="button" data-set-theme="midnight" class="w-3 h-3 rounded-full bg-[#94a3b8] ring-1 ring-white/40 hover:scale-110 transition" title="Midnight"></button>
           </div>
+          <button id="btn-undo" type="button" class="p-1.5 rounded-lg glass-card hover:bg-white/15 text-slate-300 hover:text-sand transition" title="Undo Titik Terakhir (Ctrl+Z)">
+            <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+          </button>
           <button id="btn-reset" type="button" class="p-1.5 rounded-lg glass-card hover:bg-red-500/25 text-slate-300 hover:text-red-200 transition" title="Reset Misi">
             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
           </button>
@@ -202,273 +217,244 @@
           <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Contoh
         </button>
       </div>
+      <!-- Overlay Referensi (Batas Lahan / Desa) -->
+      <div class="flex items-center gap-1.5">
+        <button id="btn-load-overlay" type="button" class="flex-1 glass-card hover:bg-white/15 py-1 px-2 rounded-lg text-[10px] font-medium text-amber-200 flex items-center justify-center gap-1.5 transition border-amber-400/25">
+          <i data-lucide="layers" class="w-3 h-3 text-amber-300"></i> Muat Overlay Referensi
+        </button>
+        <button id="btn-clear-overlay" type="button" class="hidden glass-card hover:bg-red-500/25 px-2 py-1 rounded-lg text-[10px] text-red-200 transition" title="Hapus Overlay Referensi">
+          <i data-lucide="x" class="w-3 h-3"></i>
+        </button>
+      </div>
     </div>
 
-    <!-- Scrollable Content -->
-    <div class="flex-1 overflow-y-auto p-3.5 space-y-3.5">
-
-      <!-- 5 TIPE MISI -->
-      <div>
-        <label class="text-[10px] font-semibold uppercase tracking-wider text-slate-300 mb-1.5 block">Tipe Misi</label>
-        <div class="grid grid-cols-3 gap-1.5">
-          <button type="button" data-mode="grid" class="mission-tab active py-1.5 px-2 rounded-lg glass-card text-[10px] font-semibold transition flex items-center justify-center gap-1">
-            <i data-lucide="grid" class="w-3 h-3"></i> 2D Grid
-          </button>
-          <button type="button" data-mode="oblique" class="mission-tab py-1.5 px-2 rounded-lg glass-card text-[10px] font-semibold transition flex items-center justify-center gap-1">
-            <i data-lucide="box" class="w-3 h-3"></i> Oblique
-          </button>
-          <button type="button" data-mode="corridor" class="mission-tab py-1.5 px-2 rounded-lg glass-card text-[10px] font-semibold transition flex items-center justify-center gap-1">
-            <i data-lucide="route" class="w-3 h-3"></i> Corridor
-          </button>
-          <button type="button" data-mode="orbit" class="mission-tab py-1.5 px-2 rounded-lg glass-card text-[10px] font-semibold transition flex items-center justify-center gap-1">
-            <i data-lucide="orbit" class="w-3 h-3"></i> Orbit 3D
-          </button>
-          <button type="button" data-mode="panorama" class="mission-tab py-1.5 px-2 rounded-lg glass-card text-[10px] font-semibold transition flex items-center justify-center gap-1 col-span-2">
-            <i data-lucide="aperture" class="w-3 h-3"></i> Panorama 360°
-          </button>
-        </div>
+    <!-- Body Sidebar (Scrollable) -->
+    <div class="flex-1 overflow-y-auto p-3.5 space-y-3">
+      <!-- 1. Tab 5 Tipe Misi -->
+      <div class="grid grid-cols-5 gap-1">
+        <button type="button" data-mode="grid" class="mission-tab active glass-card py-1.5 rounded-lg text-[10px] font-semibold flex flex-col items-center gap-0.5 transition">
+          <i data-lucide="grid" class="w-3.5 h-3.5"></i><span>2D</span>
+        </button>
+        <button type="button" data-mode="oblique" class="mission-tab glass-card py-1.5 rounded-lg text-[10px] font-semibold flex flex-col items-center gap-0.5 transition">
+          <i data-lucide="box" class="w-3.5 h-3.5"></i><span>3D</span>
+        </button>
+        <button type="button" data-mode="corridor" class="mission-tab glass-card py-1.5 rounded-lg text-[10px] font-semibold flex flex-col items-center gap-0.5 transition">
+          <i data-lucide="git-commit-horizontal" class="w-3.5 h-3.5"></i><span>Koridor</span>
+        </button>
+        <button type="button" data-mode="orbit" class="mission-tab glass-card py-1.5 rounded-lg text-[10px] font-semibold flex flex-col items-center gap-0.5 transition">
+          <i data-lucide="orbit" class="w-3.5 h-3.5"></i><span>Orbit</span>
+        </button>
+        <button type="button" data-mode="panorama" class="mission-tab glass-card py-1.5 rounded-lg text-[10px] font-semibold flex flex-col items-center gap-0.5 transition">
+          <i data-lucide="aperture" class="w-3.5 h-3.5"></i><span>Pano</span>
+        </button>
       </div>
 
-      <!-- PRESET DRONE -->
+      <!-- 2. Preset Drone & GSD -->
       <div class="glass-card rounded-xl p-2.5 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-            <i data-lucide="plane" class="w-3.5 h-3.5 text-accent"></i> Preset Drone
-          </span>
-          <span id="drone-gsd-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-sand">GSD: - cm/px</span>
+          <label for="drone-preset" class="text-[11px] font-semibold text-white flex items-center gap-1.5">
+            <i data-lucide="camera" class="w-3.5 h-3.5 text-accent"></i> Kamera Drone
+          </label>
+          <span id="drone-gsd-badge" class="text-[10px] font-semibold text-sand bg-slate-900/50 px-2 py-0.5 rounded-full">GSD: - cm/px</span>
         </div>
         <select id="drone-preset" class="w-full bg-slate-900/60 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-400">
-          <option value="mini5pro">DJI Mini 5 Pro (1" / 24mm eq.)</option>
-          <option value="mavicmini">DJI Mavic Mini (1/2.3" / 24mm eq.)</option>
-          <option value="mini4pro">DJI Mini 4 Pro (1/1.3" / 24mm eq.)</option>
-          <option value="air3">DJI Air 3 (1/1.3" / 24mm eq.)</option>
-          <option value="mavic3e">DJI Mavic 3E (4/3" / 24mm eq.)</option>
+          <option value="mini5pro">DJI Mini 5 Pro</option>
+          <option value="mavicmini">DJI Mavic Mini</option>
+          <option value="mini4pro">DJI Mini 4 Pro</option>
+          <option value="air3">DJI Air 3</option>
+          <option value="mavic3e">DJI Mavic 3E</option>
         </select>
       </div>
 
-      <!-- PARAMETER UTAMA -->
-      <div class="glass-card rounded-xl p-3 space-y-2.5">
-        <h3 class="text-[11px] font-semibold text-white flex items-center gap-1.5">
+      <!-- 3. Parameter Penerbangan -->
+      <div class="glass-card rounded-xl p-2.5 space-y-2.5">
+        <div class="text-[11px] font-semibold text-white flex items-center gap-1.5">
           <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-accent"></i> Parameter Penerbangan
-        </h3>
-
+        </div>
         <div class="grid grid-cols-2 gap-2.5">
           <div>
-            <div class="flex justify-between text-[10px] text-slate-300 mb-1">
-              <span>Ketinggian (AGL)</span>
-              <span class="font-semibold text-white"><span id="val-alt">60</span> m</span>
-            </div>
+            <div class="flex justify-between text-[10px] text-slate-300 mb-0.5"><span>Ketinggian</span><span class="font-bold text-white"><span id="val-alt">60</span> m</span></div>
             <input id="param-alt" type="range" min="15" max="150" value="60" class="w-full" />
           </div>
           <div>
-            <div class="flex justify-between text-[10px] text-slate-300 mb-1">
-              <span>Kecepatan</span>
-              <span class="font-semibold text-white"><span id="val-speed">5</span> m/s</span>
-            </div>
+            <div class="flex justify-between text-[10px] text-slate-300 mb-0.5"><span>Kecepatan</span><span class="font-bold text-white"><span id="val-speed">5</span> m/s</span></div>
             <input id="param-speed" type="range" min="1" max="15" value="5" class="w-full" />
           </div>
         </div>
 
-        <!-- Parameter khusus Grid / Oblique -->
-        <div id="panel-grid-params" class="space-y-2.5 pt-1 border-t border-white/10">
+        <!-- Panel 2D Grid / Oblique -->
+        <div id="panel-grid-params" class="space-y-2 pt-1 border-t border-white/10">
           <div class="grid grid-cols-2 gap-2.5">
             <div>
-              <div class="flex justify-between text-[10px] text-slate-300 mb-1">
-                <span>Front Overlap</span>
-                <span class="font-semibold text-white"><span id="val-front">75</span>%</span>
-              </div>
-              <input id="param-front" type="range" min="50" max="90" value="75" class="w-full" />
+              <div class="flex justify-between text-[10px] text-slate-300 mb-0.5"><span>Front Overlap</span><span class="font-bold text-white"><span id="val-front">75</span>%</span></div>
+              <input id="param-front" type="range" min="40" max="90" value="75" class="w-full" />
             </div>
             <div>
-              <div class="flex justify-between text-[10px] text-slate-300 mb-1">
-                <span>Side Overlap</span>
-                <span class="font-semibold text-white"><span id="val-side">70</span>%</span>
-              </div>
-              <input id="param-side" type="range" min="50" max="90" value="70" class="w-full" />
+              <div class="flex justify-between text-[10px] text-slate-300 mb-0.5"><span>Side Overlap</span><span class="font-bold text-white"><span id="val-side">70</span>%</span></div>
+              <input id="param-side" type="range" min="40" max="90" value="70" class="w-full" />
             </div>
           </div>
           <div>
-            <div class="flex justify-between text-[10px] text-slate-300 mb-1">
-              <span>Sudut Jalur (Heading)</span>
-              <span class="font-semibold text-white"><span id="val-angle">0</span>°</span>
-            </div>
+            <div class="flex justify-between text-[10px] text-slate-300 mb-0.5"><span>Sudut Jalur (Heading)</span><span class="font-bold text-white"><span id="val-angle">0</span>°</span></div>
             <input id="param-angle" type="range" min="0" max="180" value="0" class="w-full" />
           </div>
           <label class="flex items-center gap-2 text-[11px] text-slate-200 cursor-pointer pt-0.5">
-            <input id="toggle-footprint" type="checkbox" class="rounded border-white/30 bg-slate-900/60" />
-            Tampilkan Footprint Kamera
+            <input id="toggle-footprint" type="checkbox" class="rounded accent-sky-400" />
+            <span>Tampilkan Footprint Kamera</span>
           </label>
-          <!-- Settingan Timer / Interval Foto -->
-          <div class="pt-2 border-t border-white/10 space-y-1.5">
+          <!-- Timer / Interval Pengambilan Foto -->
+          <div class="bg-slate-900/40 rounded-lg p-2 space-y-1.5 border border-white/5">
             <div class="flex items-center justify-between text-[10px]">
-              <span class="text-slate-300 flex items-center gap-1">
-                <i data-lucide="timer" class="w-3.5 h-3.5 text-accent"></i> Interval Foto (Timer)
-              </span>
-              <span id="val-shutter-interval" class="font-bold text-sand">Auto (- dtk)</span>
+              <span class="text-slate-300 font-medium">Interval Foto (Timer)</span>
+              <span id="val-shutter-interval" class="font-semibold text-sand">Auto</span>
             </div>
-            <div class="flex items-center gap-2">
-              <select id="param-shutter-mode" class="bg-slate-900/60 border border-white/15 rounded-lg px-2 py-1 text-[10px] text-white focus:outline-none focus:border-sky-400">
-                <option value="auto">Otomatis (Overlap)</option>
-                <option value="manual">Manual (Detik)</option>
+            <div class="grid grid-cols-2 gap-1.5">
+              <select id="param-shutter-mode" class="bg-slate-900/60 border border-white/15 rounded px-1.5 py-1 text-[10px] text-white focus:outline-none">
+                <option value="auto">Otomatis</option>
+                <option value="manual">Manual (dtk)</option>
               </select>
-              <input id="param-shutter-sec" type="number" min="1" max="30" step="0.5" value="2" disabled class="w-16 bg-slate-900/60 border border-white/15 rounded-lg px-2 py-1 text-[10px] text-center text-white disabled:opacity-40 focus:outline-none focus:border-sky-400" />
-              <span class="text-[10px] text-slate-400">dtk</span>
+              <input id="param-shutter-sec" type="number" min="0.5" max="10" step="0.5" value="2" disabled class="bg-slate-900/60 border border-white/15 rounded px-2 py-1 text-[10px] text-white disabled:opacity-40 focus:outline-none" />
             </div>
-            <div id="shutter-hint" class="text-[9px] text-slate-400 leading-tight">
-              Interval otomatis menyesuaikan kecepatan & front overlap.
-            </div>
+            <p id="shutter-hint" class="text-[9px] text-slate-400 leading-snug"></p>
           </div>
         </div>
 
-        <!-- Parameter khusus Corridor -->
+        <!-- Panel Corridor -->
         <div id="panel-corridor-params" class="hidden space-y-2 pt-1 border-t border-white/10">
           <div>
-            <div class="flex justify-between text-[10px] text-slate-300 mb-1">
-              <span>Lebar Area Koridor</span>
-              <span class="font-semibold text-white"><span id="val-corridor-width">60</span> m</span>
-            </div>
-            <input id="param-corridor-width" type="range" min="15" max="250" step="5" value="60" class="w-full" />
+            <div class="flex justify-between text-[10px] text-slate-300 mb-0.5"><span>Lebar Area Koridor</span><span class="font-bold text-white"><span id="val-corridor-width">60</span> m</span></div>
+            <input id="param-corridor-width" type="range" min="20" max="250" step="5" value="60" class="w-full" />
           </div>
-          <p class="text-[9px] text-slate-400 leading-tight">
-            Area koridor menampilkan cakupan kiri–kanan dari garis tengah yang Anda gambar.
-          </p>
         </div>
 
-        <!-- Parameter khusus Orbit -->
+        <!-- Panel Orbit -->
         <div id="panel-orbit-params" class="hidden space-y-2 pt-1 border-t border-white/10">
-          <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <div class="flex justify-between text-[10px] text-slate-300 mb-1">
-                <span>Radius Orbit</span>
-                <span class="font-semibold text-white"><span id="val-orbit-radius">35</span> m</span>
-              </div>
-              <input id="param-orbit-radius" type="range" min="10" max="150" value="35" class="w-full" />
-            </div>
-            <div>
-              <div class="flex justify-between text-[10px] text-slate-300 mb-1">
-                <span>Titik Foto</span>
-                <span class="font-semibold text-white"><span id="val-orbit-points">24</span></span>
-              </div>
-              <input id="param-orbit-points" type="range" min="8" max="48" value="24" class="w-full" />
-            </div>
+          <div>
+            <div class="flex justify-between text-[10px] text-slate-300 mb-0.5"><span>Radius Orbit</span><span class="font-bold text-white"><span id="val-orbit-radius">35</span> m</span></div>
+            <input id="param-orbit-radius" type="range" min="15" max="150" value="35" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[10px] text-slate-300 mb-0.5"><span>Jumlah Titik Foto</span><span class="font-bold text-white"><span id="val-orbit-points">24</span></span></div>
+            <input id="param-orbit-points" type="range" min="8" max="60" value="24" class="w-full" />
           </div>
         </div>
 
-        <!-- Parameter khusus Panorama -->
+        <!-- Panel Panorama -->
         <div id="panel-pano-params" class="hidden space-y-2 pt-1 border-t border-white/10">
-          <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <div class="flex justify-between text-[10px] text-slate-300 mb-1">
-                <span>Foto / Putaran</span>
-                <span class="font-semibold text-white"><span id="val-pano-shots">8</span></span>
-              </div>
-              <input id="param-pano-shots" type="range" min="6" max="16" value="8" class="w-full" />
-            </div>
-            <div>
-              <div class="flex justify-between text-[10px] text-slate-300 mb-1">
-                <span>Layer Gimbal</span>
-                <span class="font-semibold text-white"><span id="val-pano-layers">3</span></span>
-              </div>
-              <input id="param-pano-layers" type="range" min="1" max="4" value="3" class="w-full" />
-            </div>
+          <div>
+            <div class="flex justify-between text-[10px] text-slate-300 mb-0.5"><span>Foto per Putaran</span><span class="font-bold text-white"><span id="val-pano-shots">8</span></span></div>
+            <input id="param-pano-shots" type="range" min="4" max="16" value="8" class="w-full" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[10px] text-slate-300 mb-0.5"><span>Jumlah Layer Gimbal</span><span class="font-bold text-white"><span id="val-pano-layers">3</span></span></div>
+            <input id="param-pano-layers" type="range" min="1" max="5" value="3" class="w-full" />
           </div>
         </div>
       </div>
 
-      <!-- RINGKASAN MISI & BATERAI & DEM -->
-      <div class="glass-card rounded-xl p-3 space-y-2.5">
-        <h3 class="text-[11px] font-semibold text-white flex items-center gap-1.5">
+      <!-- 4. Ringkasan Misi, Home Point, Baterai, DEM & Cuaca -->
+      <div class="glass-card rounded-xl p-2.5 space-y-2.5">
+        <div class="text-[11px] font-semibold text-white flex items-center gap-1.5">
           <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 text-accent"></i> Ringkasan Misi
-        </h3>
-        <div class="grid grid-cols-2 gap-2 text-center">
-          <div class="bg-slate-900/45 rounded-lg p-2">
-            <div class="text-[10px] text-slate-400">Luas Area</div>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 text-center">
+          <div class="bg-slate-900/45 rounded-lg p-1.5">
+            <div class="text-[9px] text-slate-400">Luas Area</div>
             <div id="stat-area" class="text-xs font-bold text-white">0.00 ha</div>
           </div>
-          <div class="bg-slate-900/45 rounded-lg p-2">
-            <div class="text-[10px] text-slate-400">Jarak Terbang</div>
+          <div class="bg-slate-900/45 rounded-lg p-1.5">
+            <div class="text-[9px] text-slate-400">Jarak Terbang</div>
             <div id="stat-dist" class="text-xs font-bold text-white">0 m</div>
           </div>
-          <div class="bg-slate-900/45 rounded-lg p-2">
-            <div class="text-[10px] text-slate-400">Estimasi Waktu</div>
+          <div class="bg-slate-900/45 rounded-lg p-1.5">
+            <div class="text-[9px] text-slate-400">Estimasi Waktu</div>
             <div id="stat-time" class="text-xs font-bold text-sand">00:00</div>
           </div>
-          <div class="bg-slate-900/45 rounded-lg p-2">
-            <div class="text-[10px] text-slate-400">Total Foto / WP</div>
+          <div class="bg-slate-900/45 rounded-lg p-1.5">
+            <div class="text-[9px] text-slate-400">Total Foto / WP</div>
             <div id="stat-photos" class="text-xs font-bold text-accent">0 / 0</div>
           </div>
         </div>
 
-        <!-- Estimasi Baterai -->
-        <div class="pt-2 border-t border-white/10 space-y-1.5">
-          <div class="flex items-center justify-between text-[10px]">
-            <span class="text-slate-300 flex items-center gap-1"><i data-lucide="battery-charging" class="w-3.5 h-3.5 text-accent"></i> Durasi / Baterai (mnt)</span>
-            <input id="param-battery-min" type="number" min="5" max="60" value="20" class="w-12 bg-slate-900/60 border border-white/15 rounded px-1.5 py-0.5 text-center text-white text-[10px]" />
+        <!-- Home Point (Takeoff / Landing & RTH) -->
+        <div class="bg-slate-900/40 rounded-lg p-2 space-y-1 border border-white/5">
+          <div class="flex items-center justify-between gap-1.5">
+            <span class="text-[10px] font-medium text-slate-200 flex items-center gap-1"><span class="w-3.5 h-3.5 rounded-full bg-emerald-500 text-white text-[8px] font-bold flex items-center justify-center">H</span> Home Point (RTH)</span>
+            <div class="flex items-center gap-1">
+              <button id="btn-set-home" type="button" class="px-2 py-0.5 rounded bg-emerald-600/80 hover:bg-emerald-500 text-[10px] font-semibold text-white transition">Set H</button>
+              <button id="btn-clear-home" type="button" class="hidden px-1.5 py-0.5 rounded bg-red-500/30 hover:bg-red-500/50 text-[10px] text-red-200 transition">×</button>
+            </div>
           </div>
-          <div id="battery-estimate" class="text-[10px] text-slate-200 bg-slate-900/40 rounded-lg px-2 py-1.5">
-            Kebutuhan: <strong>0 baterai</strong>
-          </div>
+          <div id="home-rth-info" class="text-[10px] text-slate-400">Belum disetel. Klik <strong>Set H</strong> lalu klik peta.</div>
         </div>
 
-        <!-- Terrain Following (DEM Open-Elevation) -->
-        <div class="pt-2 border-t border-white/10 space-y-1.5">
+        <!-- Estimasi Baterai & Multi-Baterai Split -->
+        <div class="space-y-1.5 pt-1 border-t border-white/10">
+          <div class="flex items-center justify-between gap-2 text-[10px]">
+            <span class="text-slate-300 flex items-center gap-1"><i data-lucide="battery-charging" class="w-3.5 h-3.5 text-sand"></i> Durasi / Baterai (mnt)</span>
+            <input id="param-battery-min" type="number" min="5" max="60" value="20" class="w-14 bg-slate-900/60 border border-white/15 rounded px-1.5 py-0.5 text-right text-white text-[10px] focus:outline-none" />
+          </div>
+          <div id="battery-estimate" class="text-[10px] text-slate-200 bg-slate-900/45 rounded-lg px-2 py-1">Kebutuhan: <strong>0 baterai</strong></div>
+          <div id="battery-split-panel" class="hidden space-y-1"></div>
+        </div>
+
+        <!-- Elevasi Tanah (DEM) + Chart -->
+        <div class="space-y-1.5 pt-1 border-t border-white/10">
           <div class="flex items-center justify-between">
-            <span class="text-[10px] text-slate-300 flex items-center gap-1"><i data-lucide="mountain" class="w-3.5 h-3.5 text-accent"></i> Elevasi Tanah (DEM)</span>
-            <button id="btn-check-dem" type="button" class="text-[10px] px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-sand transition">Cek Elevasi</button>
+            <span class="text-[10px] font-medium text-slate-200 flex items-center gap-1"><i data-lucide="mountain" class="w-3.5 h-3.5 text-emerald-400"></i> Elevasi Tanah (DEM)</span>
+            <button id="btn-check-dem" type="button" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] font-semibold text-sand transition">Cek Elevasi</button>
           </div>
-          <div id="dem-result" class="text-[10px] text-slate-300 bg-slate-900/40 rounded-lg px-2 py-1.5">
-            Klik "Cek Elevasi" untuk analisis kontur area.
+          <div id="dem-result" class="text-[10px] text-slate-400">Klik <strong>Cek Elevasi</strong> untuk memuat kontur area.</div>
+          <div id="dem-chart" class="hidden bg-slate-900/55 rounded-lg p-2 border border-white/10"></div>
+        </div>
+
+        <!-- Cuaca & Angin (Open-Meteo) -->
+        <div class="space-y-1.5 pt-1 border-t border-white/10">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-medium text-slate-200 flex items-center gap-1"><i data-lucide="wind" class="w-3.5 h-3.5 text-accent"></i> Cuaca & Angin</span>
+            <button id="btn-check-weather" type="button" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] font-semibold text-sand transition">Cek Cuaca</button>
           </div>
+          <div id="weather-result" class="text-[10px] text-slate-400">Klik <strong>Cek Cuaca</strong> untuk memantau kecepatan angin.</div>
         </div>
       </div>
 
-      <!-- SIMULATOR PENERBANGAN -->
-      <div class="glass-card rounded-xl p-3 space-y-2">
+      <!-- 5. Simulator Penerbangan Live -->
+      <div class="glass-card rounded-xl p-2.5 space-y-2">
         <div class="flex items-center justify-between">
-          <h3 class="text-[11px] font-semibold text-white flex items-center gap-1.5">
-            <i data-lucide="navigation" class="w-3.5 h-3.5 text-accent"></i> Simulator Terbang
-          </h3>
-          <span id="sim-progress" class="text-[10px] text-sand font-mono">0%</span>
+          <span class="text-[11px] font-semibold text-white flex items-center gap-1.5"><i data-lucide="plane" class="w-3.5 h-3.5 text-accent"></i> Simulator Terbang</span>
+          <span id="sim-progress" class="text-[10px] font-bold text-sand">0%</span>
         </div>
-        <div class="flex items-center gap-2">
-          <button id="btn-sim-play" type="button" class="flex-1 btn-primary py-1.5 rounded-lg text-[11px] font-semibold text-white flex items-center justify-center gap-1">
+        <div id="sim-telemetry" class="text-[10px] text-slate-300 font-mono bg-slate-900/50 rounded-lg px-2 py-1 truncate">Lat: - | Lng: - | Alt: - m</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btn-sim-play" type="button" class="btn-primary py-1.5 rounded-lg text-[11px] font-semibold text-white flex items-center justify-center gap-1">
             <i data-lucide="play" class="w-3.5 h-3.5"></i> Putar
           </button>
-          <button id="btn-sim-reset" type="button" class="glass-card hover:bg-white/15 px-3 py-1.5 rounded-lg text-[11px] font-semibold text-slate-200 transition">
-            Reset
+          <button id="btn-sim-reset" type="button" class="glass-card hover:bg-white/15 py-1.5 rounded-lg text-[11px] font-semibold text-slate-200 flex items-center justify-center gap-1 transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset
           </button>
         </div>
-        <div id="sim-telemetry" class="text-[10px] font-mono text-slate-300 bg-slate-900/45 rounded-lg px-2 py-1.5 truncate">
-          Lat: - | Lng: - | Alt: - m
-        </div>
       </div>
 
-      <!-- PROYEK TERSIMPAN (LOCALSTORAGE) -->
-      <div class="glass-card rounded-xl p-3 space-y-2">
-        <h3 class="text-[11px] font-semibold text-white flex items-center gap-1.5">
-          <i data-lucide="folder-heart" class="w-3.5 h-3.5 text-accent"></i> Proyek Tersimpan
-        </h3>
+      <!-- 6. Proyek Tersimpan -->
+      <div class="glass-card rounded-xl p-2.5 space-y-2">
+        <div class="text-[11px] font-semibold text-white flex items-center gap-1.5"><i data-lucide="folder" class="w-3.5 h-3.5 text-accent"></i> Proyek Tersimpan</div>
         <div class="flex gap-1.5">
-          <input id="project-name-input" type="text" placeholder="Nama proyek..." class="flex-1 bg-slate-900/60 border border-white/15 rounded-lg px-2 py-1 text-[11px] text-white placeholder-slate-400 focus:outline-none focus:border-sky-400" />
-          <button id="btn-save-project" type="button" class="btn-primary px-2.5 py-1 rounded-lg text-[10px] font-semibold text-white shrink-0">Simpan</button>
+          <input id="project-name-input" type="text" placeholder="Nama proyek misi..." class="flex-1 min-w-0 bg-slate-900/60 border border-white/15 rounded-lg px-2 py-1 text-[11px] text-white placeholder-slate-400 focus:outline-none" />
+          <button id="btn-save-project" type="button" class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] font-semibold text-sand shrink-0">Simpan</button>
         </div>
-        <div id="saved-projects-list" class="space-y-1.5 max-h-32 overflow-y-auto">
-          <div class="text-slate-400 text-[10px]">Belum ada proyek tersimpan.</div>
-        </div>
+        <div id="saved-projects-list" class="space-y-1 max-h-28 overflow-y-auto"></div>
       </div>
 
-      <!-- EKSPOR & KIRIM KE DJI RC -->
-      <div class="glass-card rounded-xl p-3 space-y-2">
-        <h3 class="text-[11px] font-semibold text-white flex items-center gap-1.5">
-          <i data-lucide="download" class="w-3.5 h-3.5 text-accent"></i> Ekspor Misi
-        </h3>
+      <!-- 7. Ekspor & Kirim ke DJI RC -->
+      <div class="glass-card rounded-xl p-2.5 space-y-2">
+        <div class="text-[11px] font-semibold text-white flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5 text-accent"></i> Ekspor Misi</div>
         <div class="grid grid-cols-2 gap-1.5">
-          <button id="btn-export-kmz" type="button" class="btn-primary py-1.5 rounded-lg text-[10px] font-semibold text-white">KMZ (DJI Fly)</button>
-          <button id="btn-export-csv" type="button" class="glass-card hover:bg-white/15 py-1.5 rounded-lg text-[10px] font-semibold text-sand transition">CSV (Litchi)</button>
-          <button id="btn-export-kml" type="button" class="glass-card hover:bg-white/15 py-1.5 rounded-lg text-[10px] font-semibold text-slate-200 transition">KML (Dronelink)</button>
-          <button id="btn-export-geojson" type="button" class="glass-card hover:bg-white/15 py-1.5 rounded-lg text-[10px] font-semibold text-slate-200 transition">GeoJSON</button>
+          <button id="btn-export-kmz" type="button" class="glass-card hover:bg-sky-500/30 py-1.5 rounded-lg text-[10px] font-semibold text-white transition">KMZ (DJI Fly)</button>
+          <button id="btn-export-csv" type="button" class="glass-card hover:bg-sky-500/30 py-1.5 rounded-lg text-[10px] font-semibold text-white transition">CSV (Litchi)</button>
+          <button id="btn-export-kml" type="button" class="glass-card hover:bg-sky-500/30 py-1.5 rounded-lg text-[10px] font-semibold text-white transition">KML (Dronelink)</button>
+          <button id="btn-export-geojson" type="button" class="glass-card hover:bg-sky-500/30 py-1.5 rounded-lg text-[10px] font-semibold text-white transition">GeoJSON</button>
         </div>
-        <button id="btn-send-dji-rc" type="button" class="w-full py-2 rounded-lg bg-emerald-600/80 hover:bg-emerald-500/80 border border-emerald-400/30 text-[11px] font-semibold text-white flex items-center justify-center gap-1.5 transition">
+        <button id="btn-send-dji-rc" type="button" class="w-full btn-primary py-2 rounded-xl text-[11px] font-semibold text-white flex items-center justify-center gap-1.5">
           <i data-lucide="usb" class="w-3.5 h-3.5"></i> Kirim ke DJI RC (USB)
         </button>
       </div>
@@ -574,6 +560,9 @@
       points: [],   // LatLng array untuk AOI / Corridor / POI
       waypoints: [], // Array of { lat, lng, alt, heading, gimbalPitch, action }
       photoPoints: [],
+      homePoint: null, // { lat, lng } untuk Takeoff / Landing & RTH
+      settingHome: false,
+      rthDist: 0,
       totalDist: 0,
       areaSqM: 0,
       estTimeSec: 0,
@@ -617,6 +606,8 @@
     const polygonLayer = L.layerGroup().addTo(map);
     const pathLayer = L.layerGroup().addTo(map);
     const footprintLayer = L.layerGroup().addTo(map);
+    const homeLayer = L.layerGroup().addTo(map);
+    const overlayLayer = L.layerGroup().addTo(map);
     const markerLayer = L.layerGroup().addTo(map);
     const simLayer = L.layerGroup().addTo(map);
 
@@ -803,9 +794,11 @@
       polygonLayer.clearLayers();
       pathLayer.clearLayers();
       footprintLayer.clearLayers();
+      homeLayer.clearLayers();
       markerLayer.clearLayers();
       state.waypoints = [];
       state.photoPoints = [];
+      state.rthDist = 0;
       state.totalDist = 0;
       state.areaSqM = 0;
 
@@ -844,6 +837,12 @@
           const pos = ev.target.getLatLng();
           state.points[idx] = { lat: pos.lat, lng: pos.lng };
           updateMission();
+        });
+        m.on('contextmenu', (ev) => {
+          L.DomEvent.stopPropagation(ev);
+          state.points.splice(idx, 1);
+          updateMission();
+          showToast('Titik vertex dihapus', 'info');
         });
       });
 
@@ -1007,58 +1006,233 @@
 
       // Gambar garis jalur & hitung jarak
       if (state.waypoints.length > 1) {
-        L.polyline(state.waypoints.map(p => [p.lat, p.lng]), { color: '#4BB4DE', weight: 2.5, opacity: 0.9 }).addTo(pathLayer);
         for (let i = 1; i < state.waypoints.length; i++) {
           state.totalDist += haversineDist(state.waypoints[i - 1], state.waypoints[i]);
         }
+        // Warna jalur default (akan ditimpa warna per-sesi di updateBatteryEstimate jika > 1 baterai)
+        L.polyline(state.waypoints.map(p => [p.lat, p.lng]), { color: '#4BB4DE', weight: 2.5, opacity: 0.9 }).addTo(pathLayer);
       }
       state.photoPoints.forEach(pt => {
         L.circleMarker([pt.lat, pt.lng], { radius: 2.5, color: '#EFDBCB', fillColor: '#EFDBCB', fillOpacity: 0.9, weight: 0 }).addTo(pathLayer);
       });
 
+      // Gambar Home Point (H) & kalkulasi jarak pergi-pulang (Takeoff + RTH)
+      const homeInfoEl = document.getElementById('home-rth-info');
+      const btnClearHome = document.getElementById('btn-clear-home');
+      if (state.homePoint) {
+        if (btnClearHome) btnClearHome.classList.remove('hidden');
+        const hIcon = L.divIcon({
+          className: '',
+          html: '<div class="home-marker">H</div>',
+          iconSize: [24, 24],
+          iconAnchor: [12, 12]
+        });
+        const hm = L.marker([state.homePoint.lat, state.homePoint.lng], { icon: hIcon, draggable: true }).addTo(homeLayer);
+        hm.on('dragend', (ev) => {
+          const pos = ev.target.getLatLng();
+          state.homePoint = { lat: pos.lat, lng: pos.lng };
+          updateMission();
+        });
+        if (state.waypoints.length > 0) {
+          const wpFirst = state.waypoints[0];
+          const wpLast = state.waypoints[state.waypoints.length - 1];
+          const dGo = haversineDist(state.homePoint, wpFirst);
+          const dBack = haversineDist(wpLast, state.homePoint);
+          state.rthDist = dGo + dBack;
+          state.totalDist += state.rthDist;
+          L.polyline([[state.homePoint.lat, state.homePoint.lng], [wpFirst.lat, wpFirst.lng]], {
+            color: '#10b981', weight: 2, dashArray: '6,6', opacity: 0.85
+          }).addTo(homeLayer);
+          if (state.waypoints.length > 1) {
+            L.polyline([[wpLast.lat, wpLast.lng], [state.homePoint.lat, state.homePoint.lng]], {
+              color: '#f59e0b', weight: 2, dashArray: '6,6', opacity: 0.85
+            }).addTo(homeLayer);
+          }
+          if (homeInfoEl) {
+            homeInfoEl.innerHTML = `Takeoff: <strong class="text-emerald-300">${Math.round(dGo)} m</strong> · RTH: <strong class="text-amber-300">${Math.round(dBack)} m</strong>`;
+          }
+        } else if (homeInfoEl) {
+          homeInfoEl.innerHTML = `H aktif (${state.homePoint.lat.toFixed(5)}, ${state.homePoint.lng.toFixed(5)})`;
+        }
+      } else {
+        if (btnClearHome) btnClearHome.classList.add('hidden');
+        if (homeInfoEl) homeInfoEl.innerHTML = 'Belum disetel. Klik <strong>Set H</strong> lalu klik peta.';
+      }
+
       // Update statistik
       state.estTimeSec = speed > 0 ? state.totalDist / speed : 0;
       const mins = Math.floor(state.estTimeSec / 60);
       const secs = Math.floor(state.estTimeSec % 60);
-      document.getElementById('stat-area').textContent = `${(state.areaSqM / 10000).toFixed(2)} ha`;
-      document.getElementById('stat-dist').textContent = `${Math.round(state.totalDist)} m`;
-      document.getElementById('stat-time').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      const timeStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      const areaStr = `${(state.areaSqM / 10000).toFixed(2)} ha`;
+      const distStr = `${Math.round(state.totalDist)} m`;
+
+      document.getElementById('stat-area').textContent = areaStr;
+      document.getElementById('stat-dist').textContent = distStr;
+      document.getElementById('stat-time').textContent = timeStr;
       document.getElementById('stat-photos').textContent = `${state.photoPoints.length} / ${state.waypoints.length}`;
 
-      // Sinkronkan ke Ringkasan Misi HUD di atas peta
-      document.getElementById('hud-area').textContent = `${(state.areaSqM / 10000).toFixed(2)} ha`;
-      document.getElementById('hud-dist').textContent = `${Math.round(state.totalDist)} m`;
-      document.getElementById('hud-time').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-      document.getElementById('hud-photos').textContent = `${state.photoPoints.length}`;
+      const hudArea = document.getElementById('hud-area');
+      const hudDist = document.getElementById('hud-dist');
+      const hudTime = document.getElementById('hud-time');
+      const hudPhotos = document.getElementById('hud-photos');
+      if (hudArea) hudArea.textContent = areaStr;
+      if (hudDist) hudDist.textContent = distStr;
+      if (hudTime) hudTime.textContent = timeStr;
+      if (hudPhotos) hudPhotos.textContent = `${state.photoPoints.length}`;
 
       updateBatteryEstimate();
     }
 
     function updateBatteryEstimate() {
-      const batMin = Math.max(5, parseFloat(document.getElementById('param-battery-min').value) || 20);
+      const batMin = Math.max(5, parseFloat(document.getElementById('param-battery-min')?.value) || 20);
       const totalMin = state.estTimeSec / 60;
-      const count = totalMin > 0 ? Math.ceil(totalMin / batMin) : 0;
+      const needed = totalMin > 0 ? Math.ceil(totalMin / batMin) : 0;
       const el = document.getElementById('battery-estimate');
       const hudBat = document.getElementById('hud-battery');
-      if (hudBat) {
-        hudBat.textContent = `${count} bat`;
-        hudBat.className = count <= 1 ? 'font-bold text-emerald-300' : 'font-bold text-amber-300';
+      const splitPanel = document.getElementById('battery-split-panel');
+      if (hudBat) hudBat.textContent = `${needed}`;
+      if (el) {
+        if (needed === 0) {
+          el.innerHTML = 'Kebutuhan: <strong>0 baterai</strong>';
+        } else {
+          const color = needed > 1 ? 'text-amber-300' : 'text-emerald-300';
+          el.innerHTML = `Kebutuhan: <strong class="${color}">${needed} baterai</strong> (${totalMin.toFixed(1)} mnt)`;
+        }
       }
-      if (count <= 1) {
-        el.innerHTML = `Kebutuhan: <strong class="text-emerald-300">${count} baterai</strong> (${totalMin.toFixed(1)} mnt)`;
-      } else {
-        el.innerHTML = `Kebutuhan: <strong class="text-amber-300">${count} baterai</strong> (${totalMin.toFixed(1)} mnt — disarankan split ${count} sesi)`;
+
+      // Auto-Split Multi-Baterai jika butuh > 1 baterai
+      state.batterySessions = [];
+      if (splitPanel) {
+        if (needed > 1 && state.waypoints.length >= 2) {
+          const speed = Math.max(1, parseFloat(document.getElementById('param-speed')?.value) || 5);
+          const maxDistPerBat = batMin * 60 * speed;
+          let currentSession = [state.waypoints[0]];
+          let accDist = 0;
+
+          for (let i = 1; i < state.waypoints.length; i++) {
+            const seg = haversineDist(state.waypoints[i - 1], state.waypoints[i]);
+            if (accDist + seg > maxDistPerBat && currentSession.length >= 2) {
+              state.batterySessions.push(currentSession);
+              currentSession = [state.waypoints[i - 1], state.waypoints[i]];
+              accDist = seg;
+            } else {
+              currentSession.push(state.waypoints[i]);
+              accDist += seg;
+            }
+          }
+          if (currentSession.length) state.batterySessions.push(currentSession);
+
+          const sessionColors = ['#4BB4DE', '#f59e0b', '#a855f7', '#ec4899', '#10b981'];
+          // Gambar ulang jalur dengan warna berbeda untuk tiap sesi baterai
+          state.batterySessions.forEach((wps, idx) => {
+            if (wps.length > 1) {
+              L.polyline(wps.map(p => [p.lat, p.lng]), {
+                color: sessionColors[idx % sessionColors.length],
+                weight: 3,
+                opacity: 0.95
+              }).addTo(pathLayer);
+            }
+          });
+
+          splitPanel.classList.remove('hidden');
+          splitPanel.innerHTML = `
+            <div class="text-[9px] text-slate-400 uppercase tracking-wider font-semibold">Ekspor Per Sesi Baterai</div>
+            ${state.batterySessions.map((wps, idx) => {
+              const col = sessionColors[idx % sessionColors.length];
+              return `
+                <div class="flex items-center justify-between bg-slate-900/50 border border-white/10 rounded-lg px-2 py-1">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="w-2 h-2 rounded-full shrink-0" style="background:${col}"></span>
+                    <span class="text-[10px] text-white font-medium truncate">Sesi ${idx + 1} (${wps.length} WP)</span>
+                  </div>
+                  <div class="flex gap-1 shrink-0">
+                    <button type="button" onclick="exportSessionKMZ(${idx})" class="px-1.5 py-0.5 rounded bg-sky-500/25 hover:bg-sky-500/45 text-[9px] text-sky-200 font-semibold">KMZ</button>
+                    <button type="button" onclick="exportSessionCSV(${idx})" class="px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[9px] text-sand font-semibold">CSV</button>
+                  </div>
+                </div>`;
+            }).join('')}
+          `;
+        } else {
+          splitPanel.classList.add('hidden');
+          splitPanel.innerHTML = '';
+        }
       }
     }
 
-    // Klik peta untuk menambah titik
+    // =========================================================================
+    // EKSPOR PER SESI BATERAI (MULTI-BATERAI AUTO-SPLIT)
+    // =========================================================================
+    window.exportSessionKMZ = async (idx) => {
+      const wps = state.batterySessions?.[idx];
+      if (!wps || !wps.length) return showToast('Sesi tidak ditemukan', 'error');
+      const zip = new JSZip();
+      const speed = parseFloat(document.getElementById('param-speed').value);
+      const placemarks = wps.map((wp, i) => `
+        <Placemark>
+          <Point><coordinates>${wp.lng},${wp.lat}</coordinates></Point>
+          <wpml:index>${i}</wpml:index>
+          <wpml:executeHeight>${wp.alt}</wpml:executeHeight>
+          <wpml:waypointSpeed>${speed}</wpml:waypointSpeed>
+        </Placemark>`).join('\n');
+      const waylines = `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:wpml="http://www.dji.com/wpmz/1.0.2">
+  <Document><Folder><wpml:templateId>0</wpml:templateId>${placemarks}</Folder></Document>
+</kml>`;
+      zip.file('wpmz/waylines.wpml', waylines);
+      zip.file('wpmz/template.kml', waylines);
+      const blob = await zip.generateAsync({ type: 'blob' });
+      downloadBlob(blob, `AeroPlan_${state.mode}_Sesi${idx + 1}.kmz`);
+      showToast(`KMZ Sesi ${idx + 1} berhasil diunduh`, 'success');
+    };
+
+    window.exportSessionCSV = (idx) => {
+      const wps = state.batterySessions?.[idx];
+      if (!wps || !wps.length) return showToast('Sesi tidak ditemukan', 'error');
+      const header = 'latitude,longitude,altitude(m),heading(deg),curvesize(m),rotationdir,gimbalmode,gimbalpitchangle,actiontype1,actionparam1\n';
+      const rows = wps.map(wp => `${wp.lat},${wp.lng},${wp.alt},${wp.heading || 0},0,0,2,${wp.gimbalPitch ?? -90},1,0`).join('\n');
+      downloadBlob(new Blob([header + rows], { type: 'text/csv' }), `AeroPlan_Litchi_${state.mode}_Sesi${idx + 1}.csv`);
+      showToast(`CSV Sesi ${idx + 1} berhasil diunduh`, 'success');
+    };
+
+    // Klik peta untuk menambah titik atau menyetel Home Point
     map.on('click', (e) => {
+      if (state.settingHome) {
+        state.homePoint = { lat: e.latlng.lat, lng: e.latlng.lng };
+        state.settingHome = false;
+        const btnH = document.getElementById('btn-set-home');
+        if (btnH) {
+          btnH.textContent = 'Set H';
+          btnH.classList.remove('ring-2', 'ring-emerald-300');
+        }
+        updateMission();
+        showToast('Home Point (H) berhasil ditempatkan', 'success');
+        return;
+      }
       if (state.mode === 'orbit' || state.mode === 'panorama') {
         state.points = [{ lat: e.latlng.lat, lng: e.latlng.lng }];
       } else {
         state.points.push({ lat: e.latlng.lat, lng: e.latlng.lng });
       }
       updateMission();
+    });
+
+    // Tombol Set / Hapus Home Point
+    document.getElementById('btn-set-home')?.addEventListener('click', () => {
+      state.settingHome = !state.settingHome;
+      const btnH = document.getElementById('btn-set-home');
+      if (btnH) {
+        btnH.textContent = state.settingHome ? 'Klik Peta...' : 'Set H';
+        btnH.classList.toggle('ring-2', state.settingHome);
+        btnH.classList.toggle('ring-emerald-300', state.settingHome);
+      }
+      if (state.settingHome) showToast('Klik lokasi lepas landas (Home Point) di peta', 'info');
+    });
+    document.getElementById('btn-clear-home')?.addEventListener('click', () => {
+      state.homePoint = null;
+      state.rthDist = 0;
+      updateMission();
+      showToast('Home Point dihapus', 'info');
     });
 
     // Switch tab 5 tipe misi
@@ -1127,9 +1301,26 @@
     });
     document.getElementById('btn-reset')?.addEventListener('click', () => {
       state.points = [];
+      state.homePoint = null;
+      state.rthDist = 0;
       stopSim();
       updateMission();
       showToast('Misi dibersihkan', 'info');
+    });
+
+    // Undo titik terakhir (tombol & shortcut Ctrl+Z / Cmd+Z)
+    function undoLastPoint() {
+      if (!state.points.length) return showToast('Tidak ada titik untuk dibatalkan', 'info');
+      state.points.pop();
+      updateMission();
+      showToast('Titik terakhir dibatalkan', 'info');
+    }
+    document.getElementById('btn-undo')?.addEventListener('click', undoLastPoint);
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+        e.preventDefault();
+        undoLastPoint();
+      }
     });
 
     // Pencarian Lokasi (Nominatim API atau Paste Koordinat lat, lng)
@@ -1199,13 +1390,94 @@
           if (resultEl) {
             resultEl.innerHTML = `Min: <strong class="text-white">${minE.toFixed(0)} m</strong> · Maks: <strong class="text-white">${maxE.toFixed(0)} m</strong> · Avg: <strong class="text-sand">${avgE.toFixed(0)} m</strong><br>Selisih kontur (relief): <strong class="${relief > 20 ? 'text-amber-300' : 'text-emerald-300'}">${relief.toFixed(0)} m</strong>`;
           }
+          renderElevationChart(elevs);
           showToast('Data elevasi tanah berhasil dimuat', 'success');
         } else {
           if (resultEl) resultEl.textContent = 'Data elevasi tidak tersedia untuk area ini.';
+          document.getElementById('dem-chart')?.classList.add('hidden');
         }
       } catch {
         if (resultEl) resultEl.textContent = 'Gagal memuat DEM (coba lagi nanti).';
+        document.getElementById('dem-chart')?.classList.add('hidden');
         showToast('Gagal menghubungi API Open-Elevation', 'error');
+      }
+    });
+
+    function renderElevationChart(elevs) {
+      const chartEl = document.getElementById('dem-chart');
+      if (!chartEl || elevs.length < 2) return;
+      const agl = parseFloat(document.getElementById('param-alt')?.value) || 60;
+      const w = 260, h = 84, padL = 28, padR = 6, padT = 12, padB = 14;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const minVal = Math.min(...elevs) - 5;
+      const maxVal = Math.max(...elevs) + agl + 5;
+      const range = Math.max(10, maxVal - minVal);
+      const getX = (i) => padL + (i / (elevs.length - 1)) * plotW;
+      const getY = (val) => padT + plotH - ((val - minVal) / range) * plotH;
+
+      const terrainPts = elevs.map((e, i) => `${getX(i).toFixed(1)},${getY(e).toFixed(1)}`).join(' ');
+      const terrainArea = `${padL},${padT + plotH} ${terrainPts} ${padL + plotW},${padT + plotH}`;
+      const dronePts = elevs.map((e, i) => `${getX(i).toFixed(1)},${getY(e + agl).toFixed(1)}`).join(' ');
+
+      chartEl.classList.remove('hidden');
+      chartEl.innerHTML = `
+        <div class="flex items-center justify-between text-[9px] text-slate-400 mb-1">
+          <span class="flex items-center gap-1"><span class="w-2 h-0.5 bg-emerald-400 inline-block"></span> Tanah</span>
+          <span class="flex items-center gap-1"><span class="w-2 h-0.5 bg-sky-400 inline-block"></span> Drone (+${agl}m AGL)</span>
+        </div>
+        <svg viewBox="0 0 ${w} ${h}" class="w-full h-auto overflow-visible">
+          <defs>
+            <linearGradient id="demGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#10b981" stop-opacity="0.45"/>
+              <stop offset="100%" stop-color="#10b981" stop-opacity="0.05"/>
+            </linearGradient>
+          </defs>
+          <polygon points="${terrainArea}" fill="url(#demGrad)" />
+          <polyline points="${terrainPts}" fill="none" stroke="#10b981" stroke-width="1.5" />
+          <polyline points="${dronePts}" fill="none" stroke="#4BB4DE" stroke-width="1.3" stroke-dasharray="3,2" />
+          <text x="${padL - 3}" y="${padT + 4}" text-anchor="end" font-size="8" fill="#94a3b8">${Math.round(maxVal)}m</text>
+          <text x="${padL - 3}" y="${padT + plotH}" text-anchor="end" font-size="8" fill="#94a3b8">${Math.round(minVal)}m</text>
+          <text x="${padL}" y="${h - 2}" font-size="8" fill="#94a3b8">Start</text>
+          <text x="${padL + plotW}" y="${h - 2}" text-anchor="end" font-size="8" fill="#94a3b8">End</text>
+        </svg>
+      `;
+    }
+
+    // Peringatan Angin / Weather Check (Open-Meteo API - gratis tanpa API key)
+    document.getElementById('btn-check-weather')?.addEventListener('click', async () => {
+      const ref = state.homePoint || state.points[0] || map.getCenter();
+      const resultEl = document.getElementById('weather-result');
+      if (resultEl) resultEl.textContent = 'Mengambil data cuaca & angin...';
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${ref.lat.toFixed(5)}&longitude=${ref.lng.toFixed(5)}&current=temperature_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m`;
+        const res = await fetch(url);
+        const data = await res.json();
+        const cur = data?.current;
+        if (!cur) throw new Error('No current weather');
+        const windKmh = Number(cur.wind_speed_10m || 0);
+        const windMs = windKmh / 3.6;
+        const gustKmh = Number(cur.wind_gusts_10m || 0);
+        const temp = Number(cur.temperature_2m || 0);
+        const dir = Number(cur.wind_direction_10m || 0);
+        const status = windMs >= 10
+          ? { label: 'Berbahaya', cls: 'text-red-300' }
+          : windMs >= 7
+          ? { label: 'Waspada', cls: 'text-amber-300' }
+          : { label: 'Aman Terbang', cls: 'text-emerald-300' };
+        if (resultEl) {
+          resultEl.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span>Angin: <strong class="text-white">${windMs.toFixed(1)} m/s</strong> (${windKmh.toFixed(0)} km/j)</span>
+              <strong class="${status.cls}">${status.label}</strong>
+            </div>
+            <div class="text-slate-400 mt-0.5">Gust: ${gustKmh.toFixed(0)} km/j · Arah: ${dir}° · Suhu: ${temp.toFixed(1)}°C</div>
+          `;
+        }
+        showToast(`Cuaca lokasi: ${status.label} (${windMs.toFixed(1)} m/s)`, windMs >= 10 ? 'error' : 'success');
+      } catch {
+        if (resultEl) resultEl.textContent = 'Gagal memuat data cuaca (coba lagi nanti).';
+        showToast('Gagal menghubungi Open-Meteo API', 'error');
       }
     });
 
@@ -1337,9 +1609,11 @@
       const items = JSON.parse(localStorage.getItem('aeroplan_projects') || '[]');
       const p = items[i];
       if (!p) return;
-      state.points = p.points;
+      stopSim();
+      state.points = p.points || [];
       document.querySelector(`[data-mode="${p.mode}"]`)?.click();
-      if (p.points.length) map.setView([p.points[0].lat, p.points[0].lng], 16);
+      updateMission();
+      if (state.points.length) map.setView([state.points[0].lat, state.points[0].lng], 16);
       showToast(`Proyek "${p.name}" dimuat`, 'success');
     };
     window.deleteProject = (i) => {
@@ -1462,6 +1736,7 @@
         } else {
           showToast('Format file tidak berisi koordinat valid', 'error');
         }
+        e.target.value = '';
       };
       reader.readAsText(file);
     });
