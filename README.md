@@ -1,1 +1,1 @@
-AeroPlan ID adalah aplikasi web single-file (berbasis HTML, CSS/Tailwind, dan JavaScript) untuk merencanakan jalur terbang (flight path planning) misi fotogrametri dan pemetaan drone secara interaktif di atas citra satelit Google Maps / Leaflet.
+FlyPlan adalah aplikasi web single-file (berbasis HTML, CSS/Tailwind, dan JavaScript) untuk merencanakan jalur terbang (flight path planning) misi fotogrametri dan pemetaan drone secara interaktif di atas citra satelit Google Maps / Leaflet.
