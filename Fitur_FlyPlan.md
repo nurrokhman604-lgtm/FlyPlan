@@ -1,6 +1,6 @@
-# Ringkasan Keseluruhan Fitur: AeroPlan ID
+# Ringkasan Keseluruhan Fitur: FlyPlan
 
-**AeroPlan ID** adalah aplikasi web *single-file* (HTML, CSS/Tailwind, JavaScript) untuk merencanakan jalur terbang (*flight path planning*) misi fotogrametri dan pemetaan drone secara interaktif di atas peta satelit.
+**FlyPlan** adalah aplikasi web *single-file* (HTML, CSS/Tailwind, JavaScript) untuk merencanakan jalur terbang (*flight path planning*) misi fotogrametri dan pemetaan drone secara interaktif di atas peta satelit.
 
 ---
 
