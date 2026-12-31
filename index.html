@@ -320,6 +320,40 @@
           </div>
         </div>
 
+        <!-- Parameter khusus Corridor -->
+        <div id="panel-corridor-params" class="hidden space-y-2 pt-1 border-t border-white/10">
+          <div>
+            <div class="flex justify-between text-[10px] text-slate-300 mb-1">
+              <span>Lebar Area Koridor</span>
+              <span class="font-semibold text-white"><span id="val-corridor-width">60</span> m</span>
+            </div>
+            <input id="param-corridor-width" type="range" min="15" max="250" step="5" value="60" class="w-full" />
+          </div>
+          <p class="text-[9px] text-slate-400 leading-tight">
+            Area koridor menampilkan cakupan kiri–kanan dari garis tengah yang Anda gambar.
+          </p>
+        </div>
+
+        <!-- Parameter khusus Orbit -->
+        <div id="panel-orbit-params" class="hidden space-y-2 pt-1 border-t border-white/10">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <div class="flex justify-between text-[10px] text-slate-300 mb-1">
+                <span>Radius Orbit</span>
+                <span class="font-semibold text-white"><span id="val-orbit-radius">35</span> m</span>
+              </div>
+              <input id="param-orbit-radius" type="range" min="10" max="150" value="35" class="w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[10px] text-slate-300 mb-1">
+                <span>Titik Foto</span>
+                <span class="font-semibold text-white"><span id="val-orbit-points">24</span></span>
+              </div>
+              <input id="param-orbit-points" type="range" min="8" max="48" value="24" class="w-full" />
+            </div>
+          </div>
+        </div>
+
         <!-- Parameter khusus Panorama -->
         <div id="panel-pano-params" class="hidden space-y-2 pt-1 border-t border-white/10">
           <div class="grid grid-cols-2 gap-2.5">
@@ -543,12 +577,12 @@
       totalDist: 0,
       areaSqM: 0,
       estTimeSec: 0,
-      simTimer: null,
       simRafId: null,
       simPaused: false,
       simDist: 0,
       simLastTime: 0,
-      simMarker: null
+      simMarker: null,
+      searchMarker: null
     };
 
     // Terapkan tema tersimpan
@@ -683,6 +717,29 @@
         spacingFront: activeSpacingFront,
         spacingSide: Math.max(4, groundW * (1 - side))
       };
+    }
+
+    function buildCorridorPolygon(centerPts, halfWidth) {
+      if (centerPts.length < 2) return [];
+      const leftPts = [];
+      const rightPts = [];
+      for (let i = 0; i < centerPts.length; i++) {
+        let brng;
+        if (i === 0) {
+          brng = calcBearing(centerPts[0], centerPts[1]);
+        } else if (i === centerPts.length - 1) {
+          brng = calcBearing(centerPts[i - 1], centerPts[i]);
+        } else {
+          const b1 = calcBearing(centerPts[i - 1], centerPts[i]);
+          const b2 = calcBearing(centerPts[i], centerPts[i + 1]);
+          const x = (Math.sin(b1 * Math.PI / 180) + Math.sin(b2 * Math.PI / 180)) / 2;
+          const y = (Math.cos(b1 * Math.PI / 180) + Math.cos(b2 * Math.PI / 180)) / 2;
+          brng = (Math.atan2(x, y) * 180 / Math.PI + 360) % 360;
+        }
+        leftPts.push(destPoint(centerPts[i].lat, centerPts[i].lng, halfWidth, (brng - 90 + 360) % 360));
+        rightPts.push(destPoint(centerPts[i].lat, centerPts[i].lng, halfWidth, (brng + 90) % 360));
+      }
+      return [...leftPts, ...rightPts.reverse()];
     }
 
     function generateGridLines(polyPts, angleDeg, spacingSide, spacingFront, alt, gimbalPitch) {
@@ -851,35 +908,86 @@
         }
       } else if (state.mode === 'corridor') {
         if (state.points.length >= 2) {
+          const corridorWidth = parseFloat(document.getElementById('param-corridor-width')?.value) || 60;
+          const halfWidth = corridorWidth / 2;
+
+          // Gambar poligon pita area koridor (buffer kiri-kanan)
+          const bufPoly = buildCorridorPolygon(state.points, halfWidth);
+          if (bufPoly.length >= 3) {
+            L.polygon(bufPoly.map(p => [p.lat, p.lng]), {
+              color: '#4BB4DE',
+              weight: 1.5,
+              fillColor: '#3B8AC4',
+              fillOpacity: 0.18
+            }).addTo(polygonLayer);
+            state.areaSqM = calcPolygonArea(bufPoly);
+          }
+
+          // Gambar garis tengah (centerline)
           L.polyline(state.points.map(p => [p.lat, p.lng]), {
             color: '#EFDBCB',
             weight: 2,
             dashArray: '5,5'
           }).addTo(polygonLayer);
 
-          for (let i = 0; i < state.points.length; i++) {
-            const p = state.points[i];
-            const next = state.points[i + 1] || state.points[i - 1];
-            const hdg = calcBearing(p, next);
-            state.waypoints.push({ lat: p.lat, lng: p.lng, alt: cam.alt, heading: hdg, gimbalPitch: -90, action: 'photo' });
-            if (i < state.points.length - 1) {
-              const segDist = haversineDist(p, state.points[i + 1]);
-              const steps = Math.max(1, Math.floor(segDist / cam.spacingFront));
-              for (let s = 0; s <= steps; s++) {
-                const t = s / steps;
-                state.photoPoints.push({
-                  lat: p.lat + (state.points[i + 1].lat - p.lat) * t,
-                  lng: p.lng + (state.points[i + 1].lng - p.lng) * t,
-                  heading: hdg
-                });
-              }
+          // Hitung jumlah jalur paralel (multi-pass) sesuai Lebar Koridor & Side Overlap kamera
+          const numPasses = Math.max(1, Math.ceil(corridorWidth / cam.spacingSide));
+          const offsets = [];
+          if (numPasses === 1) {
+            offsets.push(0);
+          } else {
+            const totalSpan = (numPasses - 1) * cam.spacingSide;
+            for (let pIdx = 0; pIdx < numPasses; pIdx++) {
+              offsets.push(-totalSpan / 2 + pIdx * cam.spacingSide);
             }
           }
+
+          // Buat jalur bolak-balik (zig-zag) mengikuti arah garis tengah koridor
+          offsets.forEach((offsetM, passIdx) => {
+            const linePts = [];
+            for (let i = 0; i < state.points.length; i++) {
+              let brng;
+              if (i === 0) brng = calcBearing(state.points[0], state.points[1]);
+              else if (i === state.points.length - 1) brng = calcBearing(state.points[i - 1], state.points[i]);
+              else {
+                const b1 = calcBearing(state.points[i - 1], state.points[i]);
+                const b2 = calcBearing(state.points[i], state.points[i + 1]);
+                const x = (Math.sin(b1 * Math.PI / 180) + Math.sin(b2 * Math.PI / 180)) / 2;
+                const y = (Math.cos(b1 * Math.PI / 180) + Math.cos(b2 * Math.PI / 180)) / 2;
+                brng = (Math.atan2(x, y) * 180 / Math.PI + 360) % 360;
+              }
+              const pt = offsetM === 0
+                ? state.points[i]
+                : destPoint(state.points[i].lat, state.points[i].lng, Math.abs(offsetM), (brng + (offsetM > 0 ? 90 : -90) + 360) % 360);
+              linePts.push({ lat: pt.lat, lng: pt.lng, hdg: brng });
+            }
+
+            if (passIdx % 2 === 1) linePts.reverse();
+
+            for (let i = 0; i < linePts.length; i++) {
+              const p = linePts[i];
+              const next = linePts[i + 1] || linePts[i - 1];
+              const hdg = calcBearing(p, next);
+              state.waypoints.push({ lat: p.lat, lng: p.lng, alt: cam.alt, heading: hdg, gimbalPitch: -90, action: 'photo' });
+              if (i < linePts.length - 1) {
+                const segDist = haversineDist(p, linePts[i + 1]);
+                const steps = Math.max(1, Math.floor(segDist / cam.spacingFront));
+                for (let s = 0; s <= steps; s++) {
+                  const t = s / steps;
+                  state.photoPoints.push({
+                    lat: p.lat + (linePts[i + 1].lat - p.lat) * t,
+                    lng: p.lng + (linePts[i + 1].lng - p.lng) * t,
+                    heading: hdg
+                  });
+                }
+              }
+            }
+          });
         }
       } else if (state.mode === 'orbit' && state.points.length >= 1) {
         const poi = state.points[0];
-        const radius = 35;
-        const pts = 24;
+        const radius = parseFloat(document.getElementById('param-orbit-radius')?.value) || 35;
+        const pts = parseInt(document.getElementById('param-orbit-points')?.value || '24', 10);
         L.circle([poi.lat, poi.lng], { radius, color: '#4BB4DE', weight: 1.5, fillOpacity: 0.08 }).addTo(polygonLayer);
         for (let i = 0; i <= pts; i++) {
           const brng = (i / pts) * 360;
@@ -1024,6 +1132,83 @@
       showToast('Misi dibersihkan', 'info');
     });
 
+    // Pencarian Lokasi (Nominatim API atau Paste Koordinat lat, lng)
+    document.getElementById('search-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const q = document.getElementById('search-input')?.value.trim();
+      if (!q) return;
+
+      // Cek apakah input berupa koordinat "lat, lng"
+      const coordMatch = q.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+      if (coordMatch) {
+        const lat = parseFloat(coordMatch[1]);
+        const lng = parseFloat(coordMatch[2]);
+        if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+          map.setView([lat, lng], 17);
+          if (state.searchMarker) map.removeLayer(state.searchMarker);
+          state.searchMarker = L.circleMarker([lat, lng], {
+            radius: 7, color: '#EFDBCB', fillColor: '#4BB4DE', fillOpacity: 0.9, weight: 2
+          }).addTo(map).bindPopup(`<b>Koordinat</b><br>${lat.toFixed(6)}, ${lng.toFixed(6)}`).openPopup();
+          showToast('Peta diarahkan ke koordinat', 'success');
+          return;
+        }
+      }
+
+      try {
+        showToast('Mencari lokasi...', 'info');
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        if (data && data.length > 0) {
+          const lat = parseFloat(data[0].lat);
+          const lng = parseFloat(data[0].lon);
+          map.setView([lat, lng], 16);
+          if (state.searchMarker) map.removeLayer(state.searchMarker);
+          state.searchMarker = L.circleMarker([lat, lng], {
+            radius: 7, color: '#EFDBCB', fillColor: '#4BB4DE', fillOpacity: 0.9, weight: 2
+          }).addTo(map).bindPopup(`<b>${data[0].display_name.split(',')[0]}</b>`).openPopup();
+          showToast(`Ditemukan: ${data[0].display_name.split(',')[0]}`, 'success');
+        } else {
+          showToast('Lokasi tidak ditemukan', 'error');
+        }
+      } catch {
+        showToast('Gagal menghubungi layanan pencarian lokasi', 'error');
+      }
+    });
+
+    // Analisis Elevasi Tanah (DEM Open-Elevation)
+    document.getElementById('btn-check-dem')?.addEventListener('click', async () => {
+      const targetPts = state.waypoints.length ? state.waypoints : state.points;
+      const resultEl = document.getElementById('dem-result');
+      if (!targetPts.length) {
+        return showToast('Gambar area/jalur misi terlebih dahulu', 'error');
+      }
+      if (resultEl) resultEl.textContent = 'Mengambil data elevasi tanah...';
+      try {
+        // Ambil maks. 12 titik sampel agar cepat
+        const step = Math.max(1, Math.floor(targetPts.length / 12));
+        const sampled = targetPts.filter((_, i) => i % step === 0).slice(0, 12);
+        const locStr = sampled.map(p => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`).join('|');
+        const res = await fetch(`https://api.open-elevation.com/api/v1/lookup?locations=${locStr}`);
+        const data = await res.json();
+        if (data && data.results && data.results.length) {
+          const elevs = data.results.map(r => r.elevation);
+          const minE = Math.min(...elevs);
+          const maxE = Math.max(...elevs);
+          const avgE = elevs.reduce((a, b) => a + b, 0) / elevs.length;
+          const relief = maxE - minE;
+          if (resultEl) {
+            resultEl.innerHTML = `Min: <strong class="text-white">${minE.toFixed(0)} m</strong> · Maks: <strong class="text-white">${maxE.toFixed(0)} m</strong> · Avg: <strong class="text-sand">${avgE.toFixed(0)} m</strong><br>Selisih kontur (relief): <strong class="${relief > 20 ? 'text-amber-300' : 'text-emerald-300'}">${relief.toFixed(0)} m</strong>`;
+          }
+          showToast('Data elevasi tanah berhasil dimuat', 'success');
+        } else {
+          if (resultEl) resultEl.textContent = 'Data elevasi tidak tersedia untuk area ini.';
+        }
+      } catch {
+        if (resultEl) resultEl.textContent = 'Gagal memuat DEM (coba lagi nanti).';
+        showToast('Gagal menghubungi API Open-Elevation', 'error');
+      }
+    });
+
     // =========================================================================
     // 6. SIMULATOR PENERBANGAN LIVE (SMOOTH 60 FPS INTERPOLATION)
     // =========================================================================
@@ -1066,7 +1251,6 @@
     document.getElementById('btn-sim-play').addEventListener('click', () => {
       if (state.waypoints.length < 2) return showToast('Belum ada jalur untuk disimulasikan', 'error');
 
-      // Pause jika sedang berjalan
       if (state.simRafId && !state.simPaused) {
         cancelAnimationFrame(state.simRafId);
         state.simRafId = null;
@@ -1076,7 +1260,6 @@
         return;
       }
 
-      // Hitung jarak kumulatif jalur
       const cumDist = [0];
       for (let i = 1; i < state.waypoints.length; i++) {
         cumDist.push(cumDist[i - 1] + haversineDist(state.waypoints[i - 1], state.waypoints[i]));
@@ -1085,7 +1268,6 @@
       if (totalLen <= 0) return showToast('Jarak jalur terlalu pendek untuk simulasi', 'error');
 
       const speed = Math.max(2, parseFloat(document.getElementById('param-speed').value) || 5);
-      // Percepat simulasi visual (8x kecepatan nyata) agar nyaman dilihat
       const simSpeedMps = speed * 8;
 
       if (!state.simMarker) {
