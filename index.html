@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AeroPlan ID - Perencana Jalur Terbang Fotogrametri</title>
+  <title>FlyPlan - Perencana Jalur Terbang Fotogrametri</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Leaflet CSS & JS -->
@@ -189,7 +189,7 @@
             <i data-lucide="radar" class="w-5 h-5 text-sand"></i>
           </div>
           <div class="min-w-0">
-            <h1 class="text-sm font-bold text-white leading-tight whitespace-nowrap">AeroPlan ID</h1>
+            <h1 class="text-sm font-bold text-white leading-tight whitespace-nowrap">FlyPlan</h1>
             <p class="text-[10px] text-slate-300 truncate">Perencana Misi Fotogrametri</p>
           </div>
         </div>
@@ -575,14 +575,14 @@
     };
 
     // Terapkan tema tersimpan
-    const savedTheme = localStorage.getItem('aeroplan_theme') || 'ocean';
+    const savedTheme = localStorage.getItem('flyplan_theme') || localStorage.getItem('aeroplan_theme') || 'ocean';
     document.documentElement.setAttribute('data-theme', savedTheme);
 
     document.querySelectorAll('[data-set-theme]').forEach(btn => {
       btn.addEventListener('click', () => {
         const t = btn.getAttribute('data-set-theme');
         document.documentElement.setAttribute('data-theme', t);
-        localStorage.setItem('aeroplan_theme', t);
+        localStorage.setItem('flyplan_theme', t);
         showToast(`Tema diubah ke ${t.toUpperCase()}`, 'info');
       });
     });
@@ -1182,7 +1182,7 @@
       zip.file('wpmz/waylines.wpml', waylines);
       zip.file('wpmz/template.kml', waylines);
       const blob = await zip.generateAsync({ type: 'blob' });
-      downloadBlob(blob, `AeroPlan_${state.mode}_Sesi${idx + 1}.kmz`);
+      downloadBlob(blob, `FlyPlan_${state.mode}_Sesi${idx + 1}.kmz`);
       showToast(`KMZ Sesi ${idx + 1} berhasil diunduh`, 'success');
     };
 
@@ -1191,7 +1191,7 @@
       if (!wps || !wps.length) return showToast('Sesi tidak ditemukan', 'error');
       const header = 'latitude,longitude,altitude(m),heading(deg),curvesize(m),rotationdir,gimbalmode,gimbalpitchangle,actiontype1,actionparam1\n';
       const rows = wps.map(wp => `${wp.lat},${wp.lng},${wp.alt},${wp.heading || 0},0,0,2,${wp.gimbalPitch ?? -90},1,0`).join('\n');
-      downloadBlob(new Blob([header + rows], { type: 'text/csv' }), `AeroPlan_Litchi_${state.mode}_Sesi${idx + 1}.csv`);
+      downloadBlob(new Blob([header + rows], { type: 'text/csv' }), `FlyPlan_Litchi_${state.mode}_Sesi${idx + 1}.csv`);
       showToast(`CSV Sesi ${idx + 1} berhasil diunduh`, 'success');
     };
 
@@ -1587,7 +1587,7 @@
     // =========================================================================
     function renderSavedProjects() {
       const list = document.getElementById('saved-projects-list');
-      const items = JSON.parse(localStorage.getItem('aeroplan_projects') || '[]');
+      const items = JSON.parse(localStorage.getItem('flyplan_projects') || localStorage.getItem('aeroplan_projects') || '[]');
       if (!items.length) {
         list.innerHTML = '<div class="text-slate-400 text-[10px]">Belum ada proyek tersimpan.</div>';
         return;
@@ -1606,7 +1606,7 @@
       `).join('');
     }
     window.loadProject = (i) => {
-      const items = JSON.parse(localStorage.getItem('aeroplan_projects') || '[]');
+      const items = JSON.parse(localStorage.getItem('flyplan_projects') || localStorage.getItem('aeroplan_projects') || '[]');
       const p = items[i];
       if (!p) return;
       stopSim();
@@ -1617,17 +1617,17 @@
       showToast(`Proyek "${p.name}" dimuat`, 'success');
     };
     window.deleteProject = (i) => {
-      const items = JSON.parse(localStorage.getItem('aeroplan_projects') || '[]');
+      const items = JSON.parse(localStorage.getItem('flyplan_projects') || localStorage.getItem('aeroplan_projects') || '[]');
       items.splice(i, 1);
-      localStorage.setItem('aeroplan_projects', JSON.stringify(items));
+      localStorage.setItem('flyplan_projects', JSON.stringify(items));
       renderSavedProjects();
     };
     document.getElementById('btn-save-project').addEventListener('click', () => {
       const name = document.getElementById('project-name-input').value.trim() || `Misi ${new Date().toLocaleTimeString('id-ID')}`;
       if (!state.points.length) return showToast('Belum ada titik misi untuk disimpan', 'error');
-      const items = JSON.parse(localStorage.getItem('aeroplan_projects') || '[]');
+      const items = JSON.parse(localStorage.getItem('flyplan_projects') || localStorage.getItem('aeroplan_projects') || '[]');
       items.unshift({ name, mode: state.mode, points: state.points });
-      localStorage.setItem('aeroplan_projects', JSON.stringify(items));
+      localStorage.setItem('flyplan_projects', JSON.stringify(items));
       document.getElementById('project-name-input').value = '';
       renderSavedProjects();
       showToast(`Proyek "${name}" disimpan`, 'success');
@@ -1666,7 +1666,7 @@
     document.getElementById('btn-export-kmz').addEventListener('click', async () => {
       if (!state.waypoints.length) return showToast('Belum ada misi untuk diekspor', 'error');
       const blob = await buildKMZBlob();
-      downloadBlob(blob, `AeroPlan_${state.mode}.kmz`);
+      downloadBlob(blob, `FlyPlan_${state.mode}.kmz`);
       showToast('File KMZ (DJI Fly) berhasil diunduh', 'success');
     });
 
@@ -1674,7 +1674,7 @@
       if (!state.waypoints.length) return showToast('Belum ada misi untuk diekspor', 'error');
       const header = 'latitude,longitude,altitude(m),heading(deg),curvesize(m),rotationdir,gimbalmode,gimbalpitchangle,actiontype1,actionparam1\n';
       const rows = state.waypoints.map(wp => `${wp.lat},${wp.lng},${wp.alt},${wp.heading || 0},0,0,2,${wp.gimbalPitch ?? -90},1,0`).join('\n');
-      downloadBlob(new Blob([header + rows], { type: 'text/csv' }), `AeroPlan_Litchi_${state.mode}.csv`);
+      downloadBlob(new Blob([header + rows], { type: 'text/csv' }), `FlyPlan_Litchi_${state.mode}.csv`);
       showToast('File CSV (Litchi) berhasil diunduh', 'success');
     });
 
@@ -1682,10 +1682,10 @@
       if (!state.waypoints.length) return showToast('Belum ada misi untuk diekspor', 'error');
       const coords = state.waypoints.map(wp => `${wp.lng},${wp.lat},${wp.alt}`).join(' ');
       const kml = `<?xml version="1.0" encoding="UTF-8"?>
-<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>AeroPlan ${state.mode}</name>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>FlyPlan ${state.mode}</name>
 <Placemark><LineString><altitudeMode>relativeToGround</altitudeMode><coordinates>${coords}</coordinates></LineString></Placemark>
 </Document></kml>`;
-      downloadBlob(new Blob([kml], { type: 'application/vnd.google-earth.kml+xml' }), `AeroPlan_${state.mode}.kml`);
+      downloadBlob(new Blob([kml], { type: 'application/vnd.google-earth.kml+xml' }), `FlyPlan_${state.mode}.kml`);
       showToast('File KML (Dronelink) berhasil diunduh', 'success');
     });
 
@@ -1699,7 +1699,7 @@
           geometry: { type: 'LineString', coordinates: state.waypoints.map(wp => [wp.lng, wp.lat, wp.alt]) }
         }]
       };
-      downloadBlob(new Blob([JSON.stringify(gj, null, 2)], { type: 'application/json' }), `AeroPlan_${state.mode}.geojson`);
+      downloadBlob(new Blob([JSON.stringify(gj, null, 2)], { type: 'application/json' }), `FlyPlan_${state.mode}.geojson`);
       showToast('File GeoJSON berhasil diunduh', 'success');
     });
 
@@ -1739,6 +1739,49 @@
         e.target.value = '';
       };
       reader.readAsText(file);
+    });
+
+    // Overlay Referensi KML / GeoJSON
+    document.getElementById('btn-load-overlay')?.addEventListener('click', () => document.getElementById('overlay-file-input')?.click());
+    document.getElementById('overlay-file-input')?.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = reader.result;
+        const pts = [];
+        if (file.name.endsWith('.kml')) {
+          const match = text.match(/<coordinates>([\s\S]*?)<\/coordinates>/i);
+          if (match) {
+            match[1].trim().split(/\s+/).forEach(c => {
+              const [lng, lat] = c.split(',').map(Number);
+              if (!isNaN(lat) && !isNaN(lng)) pts.push([lat, lng]);
+            });
+          }
+        } else {
+          try {
+            const gj = JSON.parse(text);
+            const coords = gj.features?.[0]?.geometry?.coordinates || gj.geometry?.coordinates || [];
+            const flat = Array.isArray(coords[0]?.[0]) ? coords[0] : coords;
+            flat.forEach(c => { if (c.length >= 2) pts.push([c[1], c[0]]); });
+          } catch {}
+        }
+        if (pts.length) {
+          overlayLayer.clearLayers();
+          L.polyline(pts, { color: '#f59e0b', weight: 2.5, dashArray: '6,5', opacity: 0.9 }).addTo(overlayLayer);
+          document.getElementById('btn-clear-overlay')?.classList.remove('hidden');
+          showToast(`Overlay referensi "${file.name}" dimuat`, 'success');
+        } else {
+          showToast('File overlay tidak berisi koordinat valid', 'error');
+        }
+        e.target.value = '';
+      };
+      reader.readAsText(file);
+    });
+    document.getElementById('btn-clear-overlay')?.addEventListener('click', () => {
+      overlayLayer.clearLayers();
+      document.getElementById('btn-clear-overlay')?.classList.add('hidden');
+      showToast('Overlay referensi dihapus', 'info');
     });
 
     // =========================================================================
